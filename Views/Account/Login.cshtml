@@ -1,7 +1,14 @@
+
 @model DotNetMvcTest.Models.LoginViewModel
+
 @{
     ViewData["Title"] = "Sign In";
-    Layout = null; // Full-page login — uses its own layout
+    Layout = null;
+
+    var prNumberHasError = ViewData.ModelState.TryGetValue("PrNumber", out var prNumberState)
+        && prNumberState.Errors.Count > 0;
+    var passwordHasError = ViewData.ModelState.TryGetValue("Password", out var passwordState)
+        && passwordState.Errors.Count > 0;
 }
 
 <!DOCTYPE html>
@@ -11,427 +18,1420 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] — CPCL Treasury</title>
 
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" />
-
     <style>
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
 
         :root {
-            --red:    #e11d48;
-            --blue:   #0284c7;
-            --indigo: #6366f1;
-            --bg:     #06090f;
-            --surface: rgba(255,255,255,0.04);
-            --border:  rgba(255,255,255,0.09);
-            --text:    #f1f5f9;
-            --muted:   #64748b;
+            --red: #e11d48;
+            --red-dark: #be123c;
+            --blue: #0284c7;
+            --navy: #071426;
+            --text: #17243a;
+            --muted: #64748b;
+            --border: #dce3ed;
+            --font: Inter, "Segoe UI", Arial, sans-serif;
         }
 
         html, body {
-            height: 100%;
-            font-family: 'Inter', sans-serif;
-            background: var(--bg);
-            color: var(--text);
+            min-height: 100%;
+            font-family: var(--font);
+        }
+
+        body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px;
+
+    background: 
+        linear-gradient(
+            135deg,
+            rgba(0, 0, 0, .18),
+            rgba(0, 0, 0, .32)
+        ),
+        /* url('@Url.Content("~/videos/cpcl-treasury-background.gif")')
+        center center / cover no-repeat fixed; */
+
+        url('@Url.Content("~/images/CPCL Golden Vault Treasury.png")')
+        center center / cover no-repeat fixed;
+
+    color: var(--text);
+    overflow-x: hidden;
+    }
+        }
+
+        button, input {
+            font: inherit;
+        }
+
+        /* Main layout */
+
+        .login-container {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            grid-template-columns: 0.92fr 1.08fr;
+            width: min(880px, 100%);
+            min-height: 560px;
+            max-height: 680px;
+            background: rgba(8, 22, 43, 0.30);
+            border: 1px solid rgba(255, 255, 255, 0.48);
+            border-radius: 28px;
+            overflow: hidden;
+            backdrop-filter: blur(24px) saturate(150%);
+            -webkit-backdrop-filter: blur(24px) saturate(150%);
+            box-shadow:
+                0 30px 85px rgba(0, 0, 0, .42),
+                0 5px 24px rgba(0, 0, 0, .22),
+                0 0 0 1px rgba(255,255,255,.45) inset;
+            animation: page-enter .8s cubic-bezier(.22,1,.36,1) both;
+        }
+
+        @@keyframes page-enter {
+            from {
+                opacity: 0;
+                transform: translateY(24px) scale(.985);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        /* Left branding panel */
+
+        .brand-panel {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-width: 0;
+            padding: 42px 38px;
+            color: white;
+            background:
+                radial-gradient(ellipse at 15% 10%, rgba(2,132,199,.24), transparent 45%),
+                radial-gradient(ellipse at 100% 90%, rgba(225,29,72,.18), transparent 45%),
+                linear-gradient(145deg, #0c2038, #07101e 65%, #130d1a);
+            overflow: hidden;
+            isolation: isolate;
+        }
+
+        .brand-panel::before,
+        .brand-panel::after {
+            content: "";
+            position: absolute;
+            z-index: -1;
+            width: 550px;
+            height: 550px;
+            border: 1px solid rgba(225,29,72,.25);
+            border-radius: 42%;
+            pointer-events: none;
+        }
+
+        .brand-panel::before {
+            top: -370px;
+            right: -250px;
+            box-shadow:
+                0 0 0 12px rgba(225,29,72,.025),
+                0 0 0 25px rgba(225,29,72,.025),
+                0 0 0 40px rgba(225,29,72,.025);
+            animation: orbit 18s linear infinite;
+        }
+
+        .brand-panel::after {
+            bottom: -410px;
+            left: -300px;
+            border-color: rgba(2,132,199,.3);
+            box-shadow:
+                0 0 0 15px rgba(2,132,199,.025),
+                0 0 0 32px rgba(2,132,199,.025);
+            animation: orbit 24s linear infinite reverse;
+        }
+
+        @@keyframes orbit {
+            to { transform: rotate(360deg); }
+        }
+
+        .brand-content {
+            position: relative;
+            z-index: 2;
+            animation: content-enter .9s .2s both;
+        }
+
+        @@keyframes content-enter {
+            from {
+                opacity: 0;
+                transform: translateY(18px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .brand-heading {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+
+        /* CSS-built CPCL emblem */
+
+        .cpcl-emblem {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 72px;
+            height: 72px;
+            flex-shrink: 0;
+            border: 3px solid white;
+            border-radius: 50%;
+            background: linear-gradient(
+                to bottom,
+                #ef233c 0 36%,
+                #fff 36% 65%,
+                #064b9b 65% 100%
+            );
+            box-shadow:
+                0 0 0 2px rgba(255,255,255,.15),
+                0 8px 28px rgba(0,0,0,.3);
             overflow: hidden;
         }
 
-        /* ── grid lines ── */
-        body::before {
-            content: '';
-            position: fixed; inset: 0;
-            background-image:
-                linear-gradient(rgba(99,102,241,.05) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(99,102,241,.05) 1px, transparent 1px);
-            background-size: 60px 60px;
-            pointer-events: none;
-            z-index: 0;
+        .cpcl-emblem span {
+            z-index: 1;
+            width: 100%;
+            padding: 3px 0;
+            background: white;
+            color: #101827;
+            font-family: Georgia, serif;
+            font-size: 14px;
+            font-weight: 900;
+            font-style: italic;
+            text-align: center;
+            border-top: 1px solid #111827;
+            border-bottom: 1px solid #111827;
         }
 
-        canvas#bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+        .brand-divider {
+            width: 2px;
+            height: 62px;
+            background: rgba(255,255,255,.35);
+        }
 
-        .login-wrap {
+        .brand-name h1 {
+            font-size: clamp(22px, 2vw, 31px);
+            line-height: 1.25;
+            letter-spacing: 3px;
+            font-weight: 800;
+        }
+
+        .brand-name p {
+            margin-top: 5px;
+            font-size: 13px;
+            letter-spacing: 6px;
+            color: #cbd5e1;
+        }
+
+        .brand-accent {
+            width: 65px;
+            height: 5px;
+            margin-top: 25px;
+            border-radius: 10px;
+            background: var(--red);
+            box-shadow: 0 0 18px rgba(225,29,72,.6);
+        }
+
+        /* Animated financial chart */
+
+        .chart-area {
             position: relative;
-            z-index: 1;
-            min-height: 100vh;
+            width: 100%;
+            max-width: 360px;
+            margin: 12px auto;
+        }
+
+        .financial-chart {
+            display: block;
+            width: 100%;
+            overflow: visible;
+        }
+
+        .chart-bar {
+            transform-box: fill-box;
+            transform-origin: bottom;
+            animation: bar-rise 1.1s cubic-bezier(.22,1,.36,1) both;
+        }
+
+        .chart-bar:nth-child(1) { animation-delay: .35s; }
+        .chart-bar:nth-child(2) { animation-delay: .5s; }
+        .chart-bar:nth-child(3) { animation-delay: .65s; }
+        .chart-bar:nth-child(4) { animation-delay: .8s; }
+        .chart-bar:nth-child(5) { animation-delay: .95s; }
+
+        @@keyframes bar-rise {
+            from { transform: scaleY(0); opacity: .2; }
+            to { transform: scaleY(1); opacity: 1; }
+        }
+
+        .trend-line {
+            stroke-dasharray: 700;
+            stroke-dashoffset: 700;
+            animation: draw-trend 2s 1.1s ease forwards;
+        }
+
+        @@keyframes draw-trend {
+            to { stroke-dashoffset: 0; }
+        }
+
+        .trend-point {
+            animation: point-glow 2s 3s ease-in-out infinite;
+        }
+
+        @@keyframes point-glow {
+            0%, 100% { opacity: .7; r: 5; }
+            50% { opacity: 1; r: 8; }
+        }
+
+        .chart-glow {
+            animation: chart-glow 3s ease-in-out infinite alternate;
+        }
+
+        @@keyframes chart-glow {
+            from { opacity: .45; }
+            to { opacity: 1; }
+        }
+
+        .brand-message {
+            position: relative;
+            z-index: 2;
+            margin-top: 10px;
+            font-size: clamp(15px, 1.25vw, 19px);
+            font-weight: 500;
+            font-style: italic;
+            letter-spacing: .2px;
+            color: #e2e8f0;
+        }
+
+        /* Right login panel */
+
+        .login-panel {
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 1.5rem;
+            padding: 34px clamp(28px, 3.4vw, 48px);
+            background: rgba(247, 249, 253, 0.94);
+            backdrop-filter: blur(18px) saturate(145%);
+            -webkit-backdrop-filter: blur(18px) saturate(145%);
+            animation: form-enter .8s .2s both;
         }
 
-        /* ── card ── */
-        .login-card {
+        @@keyframes form-enter {
+            from {
+                opacity: 0;
+                transform: translateX(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .login-content {
             width: 100%;
-            max-width: 440px;
-            background: rgba(255,255,255,0.035);
-            border: 1px solid var(--border);
-            border-radius: 20px;
-            padding: 2.5rem 2.75rem;
-            backdrop-filter: blur(20px);
-            box-shadow:
-                0 0 0 1px rgba(255,255,255,.05) inset,
-                0 32px 80px rgba(0,0,0,.6),
-                0 0 60px rgba(225,29,72,.07);
-            animation: card-in .5s cubic-bezier(.22,1,.36,1) both;
+            max-width: 390px;
         }
 
-        @@keyframes card-in {
-            from { opacity: 0; transform: translateY(28px) scale(.97); }
-            to   { opacity: 1; transform: none; }
-        }
-
-        /* ── brand ── */
-        .brand {
+        .login-logo {
             display: flex;
-            align-items: center;
-            gap: .85rem;
-            margin-bottom: 2rem;
+            justify-content: center;
+            margin-bottom: 16px;
         }
-        .brand-icon {
-            width: 48px; height: 48px;
-            background: linear-gradient(135deg, var(--red), var(--blue));
-            border-radius: 14px;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 1.3rem; color: #fff;
-            box-shadow: 0 4px 18px rgba(225,29,72,.35);
-            flex-shrink: 0;
+
+        .login-logo .cpcl-emblem {
+            width: 58px;
+            height: 58px;
+            border-color: #1e293b;
         }
-        .brand-text strong {
+
+        .login-logo .cpcl-emblem span {
+            font-size: 17px;
+        }
+
+        .login-heading {
+            text-align: center;
+            margin-bottom: 23px;
+        }
+
+        .login-heading h2 {
+            color: #12233c;
+            font-size: clamp(27px, 2.5vw, 34px);
+            font-weight: 800;
+            letter-spacing: -1.5px;
+        }
+
+        .login-heading p {
+            margin-top: 9px;
+            color: #64748b;
+            font-size: 16px;
+        }
+
+        .login-heading::after {
+            content: "";
             display: block;
-            font-size: 1.1rem;
+            width: 65px;
+            height: 5px;
+            margin: 15px auto 0;
+            border-radius: 10px;
+            background: var(--red);
+        }
+
+        /* Error message */
+
+        .alert-login {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            padding: 14px 16px;
+            margin-bottom: 22px;
+            border: 1px solid #fecdd3;
+            border-radius: 12px;
+            background: #fff1f2;
+            color: #be123c;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        /* Form */
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .field-label {
+            display: block;
+            margin-bottom: 9px;
+            color: #17243a;
+            font-size: 15px;
             font-weight: 700;
-            letter-spacing: .05em;
-            background: linear-gradient(90deg, var(--red), var(--blue));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-        .brand-text small {
-            display: block;
-            font-size: .65rem;
-            letter-spacing: .12em;
-            text-transform: uppercase;
-            color: var(--muted);
-            font-family: 'JetBrains Mono', monospace;
-        }
-
-        h1.login-title {
-            font-size: 1.35rem;
-            font-weight: 700;
-            margin-bottom: .35rem;
-        }
-        .login-subtitle {
-            font-size: .82rem;
-            color: var(--muted);
-            margin-bottom: 1.75rem;
-        }
-
-        /* ── form controls ── */
-        .form-group { margin-bottom: 1.15rem; }
-
-        label.field-label {
-            display: block;
-            font-size: .75rem;
-            font-weight: 600;
-            letter-spacing: .07em;
-            text-transform: uppercase;
-            color: #94a3b8;
-            margin-bottom: .5rem;
         }
 
         .input-wrap {
             position: relative;
-            display: flex;
-            align-items: center;
         }
+
         .input-icon {
             position: absolute;
-            left: 14px;
-            color: var(--muted);
-            font-size: .85rem;
+            top: 50%;
+            left: 19px;
+            transform: translateY(-50%);
+            color: #718096;
+            font-size: 18px;
             pointer-events: none;
         }
-        .form-control-glass {
+
+        .form-input {
+            display: block;
             width: 100%;
-            padding: .7rem 1rem .7rem 2.6rem;
-            background: rgba(255,255,255,.055);
-            border: 1px solid rgba(255,255,255,.1);
-            border-radius: 10px;
-            color: var(--text);
-            font-size: .9rem;
-            font-family: 'Inter', sans-serif;
-            transition: border-color .2s, box-shadow .2s;
+            height: 50px;
+            padding: 0 48px;
+            border: 1.5px solid var(--border);
+            border-radius: 12px;
             outline: none;
-            -webkit-appearance: none;
-        }
-        .form-control-glass:focus {
-            border-color: var(--blue);
-            box-shadow: 0 0 0 3px rgba(2,132,199,.18);
-        }
-        .form-control-glass::placeholder { color: #475569; }
-        .form-control-glass.input-error  { border-color: var(--red); }
-
-        .field-error {
-            font-size: .75rem;
-            color: #fb7185;
-            margin-top: .35rem;
-            display: flex;
-            align-items: center;
-            gap: .35rem;
+            background: #fff;
+            color: #17243a;
+            font-size: 16px;
+            transition: border-color .25s, box-shadow .25s, background .25s;
         }
 
-        /* ── password toggle ── */
-        .pw-toggle {
-            position: absolute;
-            right: 12px;
-            background: none;
-            border: none;
-            color: var(--muted);
-            cursor: pointer;
-            font-size: .85rem;
-            padding: .25rem;
-            transition: color .15s;
-        }
-        .pw-toggle:hover { color: var(--text); }
-
-        /* ── remember + forgot ── */
-        .form-row-split {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 1.6rem;
-        }
-        .remember-wrap {
-            display: flex;
-            align-items: center;
-            gap: .5rem;
-            cursor: pointer;
-        }
-        .remember-wrap input[type=checkbox] {
-            accent-color: var(--blue);
-            width: 15px; height: 15px;
-        }
-        .remember-wrap span {
-            font-size: .8rem;
+        .form-input::placeholder {
             color: #94a3b8;
         }
 
-        /* ── submit button ── */
-        .btn-login {
-            width: 100%;
-            padding: .8rem;
-            background: linear-gradient(135deg, var(--red) 0%, #be185d 50%, var(--blue) 100%);
-            background-size: 200% 100%;
-            background-position: left;
-            border: none;
-            border-radius: 10px;
-            color: #fff;
-            font-size: .95rem;
-            font-weight: 600;
-            font-family: 'Inter', sans-serif;
+        .form-input:hover {
+            border-color: #b8c7dc;
+        }
+
+        .form-input:focus {
+            border-color: var(--blue);
+            box-shadow: 0 0 0 4px rgba(2,132,199,.10);
+            background: #fcfdff;
+        }
+
+        .form-input.input-error {
+            border-color: var(--red);
+            background: #fffafa;
+        }
+
+        .pw-toggle {
+            position: absolute;
+            top: 50%;
+            right: 17px;
+            transform: translateY(-50%);
+            padding: 7px;
+            border: 0;
+            background: transparent;
+            color: #64748b;
             cursor: pointer;
-            transition: background-position .4s, transform .15s, box-shadow .2s;
-            box-shadow: 0 4px 18px rgba(225,29,72,.3);
+            font-size: 17px;
+            transition: color .2s;
         }
-        .btn-login:hover {
-            background-position: right;
-            box-shadow: 0 6px 24px rgba(2,132,199,.35);
-            transform: translateY(-1px);
-        }
-        .btn-login:active { transform: none; }
-        .btn-login:disabled { opacity: .6; cursor: not-allowed; transform: none; }
 
-        /* ── alert ── */
-        .alert-glass {
-            padding: .75rem 1rem;
-            background: rgba(225,29,72,.12);
-            border: 1px solid rgba(225,29,72,.3);
-            border-radius: 10px;
-            font-size: .83rem;
-            color: #fda4af;
-            margin-bottom: 1.25rem;
+        .pw-toggle:hover {
+            color: var(--red);
+        }
+
+        .field-error {
+            display: block;
+            margin-top: 7px;
+            color: #e11d48;
+            font-size: 12px;
+        }
+
+        /* Remember me */
+
+        .remember-row {
             display: flex;
-            align-items: flex-start;
-            gap: .5rem;
+            align-items: center;
+            margin: 3px 0 32px;
         }
 
-        /* ── footer ── */
+        .remember-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 11px;
+            color: #334155;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .remember-label input {
+            width: 20px;
+            height: 20px;
+            accent-color: var(--red);
+            cursor: pointer;
+        }
+
+        /* Submit button */
+
+        .btn-login {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            width: 100%;
+            min-height: 54px;
+            overflow: hidden;
+            border: 0;
+            border-radius: 13px;
+            background: linear-gradient(110deg, #e11d48, #be123c 55%, #9f1239);
+            color: white;
+            font-size: 16px;
+            font-weight: 750;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(225,29,72,.22);
+            transition: transform .25s, box-shadow .25s;
+        }
+
+        .btn-login::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 55%;
+            height: 100%;
+            background: linear-gradient(
+                110deg,
+                transparent,
+                rgba(255,255,255,.25),
+                transparent
+            );
+            transform: skewX(-20deg);
+            transition: left .7s ease;
+        }
+
+        .btn-login:hover::before {
+            left: 150%;
+        }
+
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 14px 32px rgba(225,29,72,.32);
+        }
+
+        .btn-login:active {
+            transform: translateY(0);
+        }
+
+        .btn-login:disabled {
+            opacity: .7;
+            cursor: wait;
+            transform: none;
+        }
+
+        /* Footer */
+
         .login-footer {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 28px;
+            color: #64748b;
+            font-size: 13px;
+            font-weight: 600;
             text-align: center;
-            margin-top: 1.75rem;
-            font-size: .73rem;
-            color: var(--muted);
-            font-family: 'JetBrains Mono', monospace;
-            letter-spacing: .04em;
         }
 
-        /* ── HUD corners ── */
-        .hud { position: fixed; width: 18px; height: 18px; opacity: .4; pointer-events: none; z-index: 9; }
-        .hud.tl { top:10px; left:10px;  border-top:2px solid var(--red);  border-left:2px solid var(--red); }
-        .hud.tr { top:10px; right:10px; border-top:2px solid var(--blue); border-right:2px solid var(--blue); }
-        .hud.bl { bottom:10px; left:10px;  border-bottom:2px solid var(--red);  border-left:2px solid var(--red); }
-        .hud.br { bottom:10px; right:10px; border-bottom:2px solid var(--blue); border-right:2px solid var(--blue); }
+        .login-footer::before,
+        .login-footer::after {
+            content: "";
+            flex: 1;
+            max-width: 85px;
+            height: 1px;
+            background: #dce3ed;
+        }
+
+
+        /* GOLD COINS — FLOATING MAGNETIC BACKGROUND */
+
+        body {
+            position: relative;
+            isolation: isolate;
+        }
+
+        /* .gold-coin {
+            position: absolute;
+            width: 42px;
+            height: 42px;
+            animation: coin-float var(--duration, 7s) ease-in-out infinite;
+            will-change: transform;
+        } */
+
+        /* GOLD COINS — CONTINUOUS TOP-TO-BOTTOM FALLING */
+
+.gold-coin-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.gold-coin {
+    position: absolute;
+    top: 0;
+    width: 58px;
+    height: 58px;
+    animation: coin-fall var(--duration, 9s) linear infinite;
+    will-change: transform;
+}
+
+
+@@keyframes coin-fall {
+    from {
+        transform: translate3d(0, -100px, 0);
+    }
+    to {
+        transform: translate3d(0, calc(100vh + 100px), 0);
+    }
+}
+
+.gold-coin:nth-child(1)  { animation-delay: -2s; }
+.gold-coin:nth-child(2)  { animation-delay: -7s; }
+.gold-coin:nth-child(3)  { animation-delay: -4s; }
+.gold-coin:nth-child(4)  { animation-delay: -9s; }
+.gold-coin:nth-child(5)  { animation-delay: -3s; }
+.gold-coin:nth-child(6)  { animation-delay: -8s; }
+.gold-coin:nth-child(7)  { animation-delay: -5s; }
+.gold-coin:nth-child(8)  { animation-delay: -6s; }
+.gold-coin:nth-child(9)  { animation-delay: -10s; }
+.gold-coin:nth-child(10) { animation-delay: -4s; }
+.gold-coin:nth-child(11) { animation-delay: -8s; }
+.gold-coin:nth-child(12) { animation-delay: -5s; }
+
+
+.coin-face {
+    position: relative;
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid #ffe6a0;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle at 35% 25%,
+            #fff5c5 0%,
+            #eec45c 28%,
+            #c58a20 65%,
+            #75420b 100%);
+    box-shadow:
+        0 0 0 3px rgba(255, 196, 70, .22),
+        0 7px 18px rgba(0, 0, 0, .4),
+        inset 0 2px 5px rgba(255, 255, 255, .8),
+        inset 0 -4px 7px rgba(79, 43, 0, .45);
+    transition: filter .2s;
+}
+
+.coin-art {
+    width: 76%;
+    height: 76%;
+    overflow: visible;
+    filter: drop-shadow(0 1px 1px rgba(75, 39, 0, .5));
+}
+
+.gold-coin:hover .coin-face {
+    filter: brightness(1.15);
+}
+
+        /* @@keyframes coin-float {
+            0%, 100% { transform: translateY(0) rotate(-8deg); }
+            50% { transform: translateY(-22px) rotate(8deg); }
+        } */
+
+        @@media (max-width: 900px) {
+            .gold-coin-layer { display: none; }
+        }
+
+        @@media (prefers-reduced-motion: reduce) {
+            .gold-coin { animation: none; }
+        }
+
+
+        @@media (min-width: 901px) and (max-height: 720px) {
+            body { padding: 18px; }
+            .login-container { min-height: 510px; }
+            .brand-panel { padding: 30px 32px; }
+            .chart-area { max-width: 330px; margin: 8px auto; }
+            .login-panel { padding-top: 26px; padding-bottom: 26px; }
+            .login-footer { margin-top: 20px; }
+        }
+
+        /* Responsive */
+
+        @@media (max-width: 900px) {
+            body {
+                padding: 20px;
+                overflow-y: auto;
+            }
+
+            .login-container {
+                grid-template-columns: 1fr;
+                max-height: none;
+                max-width: 560px;
+            }
+
+            .brand-panel {
+                min-height: 260px;
+                padding: 35px 40px;
+            }
+
+            .brand-heading {
+                gap: 17px;
+            }
+
+            .brand-heading .cpcl-emblem {
+                width: 65px;
+                height: 65px;
+            }
+
+            .brand-name h1 {
+                font-size: 25px;
+            }
+
+            .brand-name p {
+                font-size: 10px;
+                letter-spacing: 4px;
+            }
+
+            .chart-area {
+                max-width: 340px;
+                margin: 10px auto;
+            }
+
+            .brand-message {
+                font-size: 17px;
+            }
+
+            .login-panel {
+                padding: 45px 35px;
+            }
+
+            .login-footer {
+                margin-top: 35px;
+            }
+        }
+
+        @@media (max-width: 480px) {
+            body {
+                padding: 12px;
+            }
+
+            .login-container {
+                border-radius: 20px;
+            }
+
+            .brand-panel {
+                min-height: 255px;
+                padding: 28px 25px;
+            }
+
+            .brand-heading .cpcl-emblem {
+                width: 55px;
+                height: 55px;
+            }
+
+            .brand-heading .cpcl-emblem span {
+                font-size: 15px;
+            }
+
+            .brand-divider {
+                height: 52px;
+            }
+
+            .brand-name h1 {
+                font-size: 21px;
+                letter-spacing: 2px;
+            }
+
+            .brand-name p {
+                font-size: 8px;
+                letter-spacing: 3px;
+            }
+
+            .brand-accent {
+                margin-top: 14px;
+            }
+
+            .chart-area {
+                max-width: 280px;
+            }
+
+            .brand-message {
+                font-size: 15px;
+            }
+
+            .login-panel {
+                padding: 38px 23px;
+            }
+
+            .login-heading h2 {
+                font-size: 30px;
+            }
+
+            .login-heading p {
+                font-size: 14px;
+            }
+
+            .form-input {
+                height: 55px;
+                font-size: 14px;
+            }
+
+            .btn-login {
+                min-height: 58px;
+                font-size: 17px;
+            }
+
+            .login-footer {
+                gap: 10px;
+                font-size: 10px;
+            }
+        }
+
+        /* Accessibility: disable motion when requested */
+
+        @@media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: .01ms !important;
+                animation-iteration-count: 1 !important;
+                scroll-behavior: auto !important;
+                transition-duration: .01ms !important;
+            }
+        }
     </style>
 </head>
+
 <body>
-    <canvas id="bg" aria-hidden="true"></canvas>
-    <div class="hud tl" aria-hidden="true"></div>
-    <div class="hud tr" aria-hidden="true"></div>
-    <div class="hud bl" aria-hidden="true"></div>
-    <div class="hud br" aria-hidden="true"></div>
 
-    <div class="login-wrap">
-        <div class="login-card">
+<svg xmlns="http://www.w3.org/2000/svg"
+     style="position:absolute;width:0;height:0"
+     aria-hidden="true">
 
-            <div class="brand">
-                <div class="brand-icon" aria-hidden="true">
-                    <i class="fa-solid fa-building-columns"></i>
+    <symbol id="treasuryCoinDesign" viewBox="0 0 100 100">
+        <g fill="none"
+           stroke="#75420b"
+           stroke-width="3"
+           stroke-linecap="round"
+           stroke-linejoin="round">
+
+            <!-- Treasury building roof -->
+            <path d="M15 35 L50 13 L85 35 Z" fill="#f7d77e"/>
+            <path d="M20 38 H80 M24 44 H76"/>
+
+            <!-- Rupee symbol -->
+            <path d="M44 21 H56 M44 26 H56 M48 21 L57 32 L47 32"
+                  stroke-width="2.5"/>
+
+            <!-- Four pillars -->
+            <path d="M29 45 V72 M25 45 H33 M25 72 H33"/>
+            <path d="M43 45 V72 M39 45 H47 M39 72 H47"/>
+            <path d="M57 45 V72 M53 45 H61 M53 72 H61"/>
+            <path d="M71 45 V72 M67 45 H75 M67 72 H75"/>
+
+            <!-- Foundation -->
+            <path d="M19 77 H81 M24 82 H76"/>
+
+            <!-- Coin stacks -->
+            <path d="M29 68 H39 M29 64 H39 M29 60 H39"/>
+            <path d="M61 68 H71 M61 64 H71 M61 60 H71"/>
+
+            <!-- Growth chart -->
+            <path d="M64 55 L72 49 L78 52 L87 42"/>
+            <path d="M81 42 H87 V48"/>
+        </g>
+    </symbol>
+</svg>
+
+    <div class="gold-coin-layer" id="goldCoinLayer" aria-hidden="true">
+    <div class="gold-coin" style="left: 5%; --duration: 9s;"><div class="coin-face">
+    <svg class="coin-art" viewBox="0 0 100 100" aria-hidden="true">
+        <use href="#treasuryCoinDesign"></use>
+    </svg>
+</div></div>
+
+    <div class="gold-coin" style="left: 15%; --duration: 12s;"><div class="coin-face">
+    <svg class="coin-art" viewBox="0 0 100 100" aria-hidden="true">
+        <use href="#treasuryCoinDesign"></use>
+    </svg>
+</div></div>
+    <div class="gold-coin" style="left: 27%; --duration: 8s;"><div class="coin-face">
+    <svg class="coin-art" viewBox="0 0 100 100" aria-hidden="true">
+        <use href="#treasuryCoinDesign"></use>
+    </svg>
+</div></div>
+    <div class="gold-coin" style="left: 39%; --duration: 14s;"><div class="coin-face">
+    <svg class="coin-art" viewBox="0 0 100 100" aria-hidden="true">
+        <use href="#treasuryCoinDesign"></use>
+    </svg>
+</div></div>
+    <div class="gold-coin" style="left: 55%; --duration: 10s;"><div class="coin-face">
+    <svg class="coin-art" viewBox="0 0 100 100" aria-hidden="true">
+        <use href="#treasuryCoinDesign"></use>
+    </svg>
+</div></div>
+    <div class="gold-coin" style="left: 67%; --duration: 13s;"><div class="coin-face">
+    <svg class="coin-art" viewBox="0 0 100 100" aria-hidden="true">
+        <use href="#treasuryCoinDesign"></use>
+    </svg>
+</div></div>
+    <div class="gold-coin" style="left: 79%; --duration: 9s;"><div class="coin-face">
+    <svg class="coin-art" viewBox="0 0 100 100" aria-hidden="true">
+        <use href="#treasuryCoinDesign"></use>
+    </svg>
+</div></div>
+    <div class="gold-coin" style="left: 91%; --duration: 11s;"><div class="coin-face">
+    <svg class="coin-art" viewBox="0 0 100 100" aria-hidden="true">
+        <use href="#treasuryCoinDesign"></use>
+    </svg>
+</div></div>
+    <div class="gold-coin" style="left: 3%; --duration: 13s;"><div class="coin-face">
+    <svg class="coin-art" viewBox="0 0 100 100" aria-hidden="true">
+        <use href="#treasuryCoinDesign"></use>
+    </svg>
+</div></div>
+    <div class="gold-coin" style="left: 96%; --duration: 10s;"><div class="coin-face">
+    <svg class="coin-art" viewBox="0 0 100 100" aria-hidden="true">
+        <use href="#treasuryCoinDesign"></use>
+    </svg>
+</div></div>
+    <div class="gold-coin" style="left: 31%; --duration: 12s;"><div class="coin-face">
+    <svg class="coin-art" viewBox="0 0 100 100" aria-hidden="true">
+        <use href="#treasuryCoinDesign"></use>
+    </svg>
+</div></div>
+    <div class="gold-coin" style="left: 73%; --duration: 8s;"><div class="coin-face">
+    <svg class="coin-art" viewBox="0 0 100 100" aria-hidden="true">
+        <use href="#treasuryCoinDesign"></use>
+    </svg>
+</div></div>
+</div>
+
+    <main class="login-container">
+
+        <!-- LEFT: CPCL BRANDING PANEL -->
+
+        <section class="brand-panel">
+
+            <div class="brand-content">
+
+                <div class="brand-heading">
+
+                    <div class="cpcl-emblem" aria-label="CPCL">
+                        <span>CPCL</span>
+                    </div>
+
+                    <div class="brand-divider"></div>
+
+                    <div class="brand-name">
+                        <h1>CPCL<br />TREASURY</h1>
+                        <p>MANAGEMENT</p>
+                    </div>
+
                 </div>
-                <div class="brand-text">
-                    <strong>CPCL</strong>
-                    <small>Treasury Application</small>
-                </div>
+
+                <div class="brand-accent"></div>
+
             </div>
 
-            <h1 class="login-title">Welcome back</h1>
-            <p class="login-subtitle">Sign in to access the Treasury Management System</p>
+            <!-- Animated financial chart -->
 
-            @if (!ViewData.ModelState.IsValid)
-            {
-                <div class="alert-glass" role="alert">
-                    <i class="fa-solid fa-circle-exclamation" style="flex-shrink:0;margin-top:1px;"></i>
-                    <div>
-                        @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
-                        {
-                            <div>@error.ErrorMessage</div>
-                        }
-                    </div>
-                </div>
-            }
+            <div class="chart-area">
 
-            <form id="loginForm" asp-action="Login" asp-controller="Account" method="post" novalidate>
-                @Html.AntiForgeryToken()
-                <input type="hidden" asp-for="ReturnUrl" />
+                <svg class="financial-chart"
+                     viewBox="0 0 520 330"
+                     role="img"
+                     aria-label="Illustration of a rising financial trend">
 
-                <div class="form-group">
-                    <label class="field-label" asp-for="Email">Email address</label>
-                    <div class="input-wrap">
-                        <i class="fa-regular fa-envelope input-icon"></i>
-                        <input asp-for="Email"
-                               class="form-control-glass @(ViewData.ModelState["Email"]?.Errors.Count > 0 ? "input-error" : "")"
-                               type="email"
-                               autocomplete="email"
-                               placeholder="you@cpcl.local"
-                               id="loginEmail" />
-                    </div>
-                    <span asp-validation-for="Email" class="field-error"></span>
-                </div>
+                    <defs>
+                        <linearGradient id="barBlue" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#38bdf8" stop-opacity=".48"/>
+                            <stop offset="100%" stop-color="#0284c7" stop-opacity=".05"/>
+                        </linearGradient>
 
-                <div class="form-group">
-                    <label class="field-label" asp-for="Password">Password</label>
-                    <div class="input-wrap">
-                        <i class="fa-solid fa-lock input-icon"></i>
-                        <input asp-for="Password"
-                               class="form-control-glass @(ViewData.ModelState["Password"]?.Errors.Count > 0 ? "input-error" : "")"
-                               type="password"
-                               autocomplete="current-password"
-                               placeholder="••••••••••"
-                               id="loginPassword" />
-                        <button type="button" class="pw-toggle" id="pwToggle"
-                                aria-label="Toggle password visibility"
-                                title="Show or hide password">
-                            <i class="fa-regular fa-eye" id="pwIcon"></i>
-                        </button>
-                    </div>
-                    <span asp-validation-for="Password" class="field-error"></span>
-                </div>
+                        <linearGradient id="barRed" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#fb7185" stop-opacity=".4"/>
+                            <stop offset="100%" stop-color="#e11d48" stop-opacity=".05"/>
+                        </linearGradient>
 
-                <div class="form-row-split">
-                    <label class="remember-wrap">
-                        <input asp-for="RememberMe" type="checkbox" id="rememberMe" />
-                        <span>Remember me for 8 hours</span>
-                    </label>
-                </div>
+                        <linearGradient id="trendGradient">
+                            <stop offset="0%" stop-color="#38bdf8"/>
+                            <stop offset="55%" stop-color="#e11d48"/>
+                            <stop offset="100%" stop-color="#fb7185"/>
+                        </linearGradient>
 
-                <button type="submit" class="btn-login" id="submitBtn">
-                    <i class="fa-solid fa-arrow-right-to-bracket"></i>&nbsp; Sign In
-                </button>
-            </form>
+                        <filter id="chartGlow">
+                            <feGaussianBlur stdDeviation="5" result="blur"/>
+                            <feMerge>
+                                <feMergeNode in="blur"/>
+                                <feMergeNode in="SourceGraphic"/>
+                            </feMerge>
+                        </filter>
 
-            <div class="login-footer">
-                CPCL Treasury &bull; v2.0 &bull; Secure Access
+                        <pattern id="chartGrid"
+                                 width="42" height="42"
+                                 patternUnits="userSpaceOnUse">
+                            <path d="M 42 0 L 0 0 0 42"
+                                  fill="none"
+                                  stroke="#38bdf8"
+                                  stroke-opacity=".09"
+                                  stroke-width="1"/>
+                        </pattern>
+                    </defs>
+
+                    <rect x="0" y="0" width="520" height="310"
+                          fill="url(#chartGrid)"/>
+
+                    <!-- Baseline -->
+
+                    <path d="M20 280 H500"
+                          stroke="#38bdf8"
+                          stroke-opacity=".35"
+                          stroke-width="2"/>
+
+                    <!-- Bars -->
+
+                    <g filter="url(#chartGlow)">
+
+                        <rect class="chart-bar"
+                              x="35" y="225" width="65" height="55"
+                              rx="7" fill="url(#barBlue)"
+                              stroke="#38bdf8" stroke-width="2"/>
+
+                        <rect class="chart-bar"
+                              x="120" y="170" width="65" height="110"
+                              rx="7" fill="url(#barBlue)"
+                              stroke="#38bdf8" stroke-width="2"/>
+
+                        <rect class="chart-bar"
+                              x="205" y="120" width="65" height="160"
+                              rx="7" fill="url(#barBlue)"
+                              stroke="#38bdf8" stroke-width="2"/>
+
+                        <rect class="chart-bar"
+                              x="290" y="65" width="65" height="215"
+                              rx="7" fill="url(#barBlue)"
+                              stroke="#38bdf8" stroke-width="2"/>
+
+                        <rect class="chart-bar"
+                              x="375" y="25" width="65" height="255"
+                              rx="7" fill="url(#barRed)"
+                              stroke="#fb7185" stroke-width="2"/>
+
+                    </g>
+
+                    <!-- Trend line -->
+
+                    <path class="trend-line"
+                          d="M 15 220
+                             C 85 215, 100 190, 150 190
+                             S 235 135, 285 130
+                             S 365 75, 420 70
+                             S 465 40, 490 20"
+                          fill="none"
+                          stroke="url(#trendGradient)"
+                          stroke-width="4"
+                          stroke-linecap="round"
+                          filter="url(#chartGlow)"/>
+
+                    <circle class="trend-point"
+                            cx="490" cy="20" r="6"
+                            fill="#fb7185"
+                            filter="url(#chartGlow)"/>
+
+                    <!-- Baseline glow -->
+
+                    <path class="chart-glow"
+                          d="M35 284 H440"
+                          stroke="#38bdf8"
+                          stroke-width="3"
+                          stroke-opacity=".6"
+                          filter="url(#chartGlow)"/>
+
+                </svg>
+
             </div>
-        </div>
-    </div>
+
+            <div class="brand-message">
+                Financial Money Management. 
+                <div class="brand-accent"></div>
+            </div>
+
+        </section>
+
+
+        <!-- RIGHT: LOGIN PANEL -->
+
+        <section class="login-panel">
+
+            <div class="login-content">
+
+                <div class="login-logo">
+                    <div class="cpcl-emblem" aria-label="CPCL">
+                        <span>CPCL</span>
+                    </div>
+                </div>
+
+                <header class="login-heading">
+                    <h2>Welcome back</h2>
+                    <p>Sign in to access CPCL Treasury</p>
+                </header>
+
+
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="alert-login" role="alert">
+
+                        <span aria-hidden="true">⚠</span>
+
+                        <div>
+                            @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                            {
+                                <div>@error.ErrorMessage</div>
+                            }
+                        </div>
+
+                    </div>
+                }
+
+
+                <form id="loginForm"
+                      asp-action="Login"
+                      asp-controller="Account"
+                      method="post">
+
+                    @Html.AntiForgeryToken()
+
+                    <input type="hidden" asp-for="ReturnUrl" />
+
+
+                    <!-- PR Number -->
+
+                    <div class="form-group">
+
+                        <label class="field-label" asp-for="PrNumber">
+                            PR Number
+                        </label>
+
+                        <div class="input-wrap">
+
+                            <svg class="input-icon"
+                                 width="21" height="21"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.8"
+                                 aria-hidden="true">
+
+                                <circle cx="12" cy="8" r="4"/>
+                                <path d="M5 21v-2a7 7 0 0 1 14 0v2"/>
+                            </svg>
+
+                            <input asp-for="PrNumber"
+                                   class="form-input @(prNumberHasError ? "input-error" : "")"
+                                   type="text"
+                                   autocomplete="username"
+                                   placeholder="Enter your PR number"
+                                   id="loginPrNumber" />
+
+                        </div>
+
+                        <span asp-validation-for="PrNumber"
+                              class="field-error"></span>
+
+                    </div>
+
+
+                    <!-- Password -->
+
+                    <div class="form-group">
+
+                        <label class="field-label" asp-for="Password">
+                            Password
+                        </label>
+
+                        <div class="input-wrap">
+
+                            <svg class="input-icon"
+                                 width="21" height="21"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.8"
+                                 aria-hidden="true">
+
+                                <rect x="4" y="10" width="16" height="11" rx="2"/>
+                                <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+                                <path d="M12 14v3"/>
+                            </svg>
+
+                            <input asp-for="Password"
+                                   class="form-input @(passwordHasError ? "input-error" : "")"
+                                   type="password"
+                                   autocomplete="current-password"
+                                   placeholder="Enter your password"
+                                   id="loginPassword" />
+
+                            <button type="button"
+                                    class="pw-toggle"
+                                    id="pwToggle"
+                                    aria-label="Show password"
+                                    title="Show or hide password">
+
+                                <svg id="pwIcon"
+                                     width="22" height="22"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="1.8"
+                                     aria-hidden="true">
+
+                                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+
+                            </button>
+
+                        </div>
+
+                        <span asp-validation-for="Password"
+                              class="field-error"></span>
+
+                    </div>
+
+
+                    <!-- Remember Me -->
+
+                    <div class="remember-row">
+
+                        <label class="remember-label">
+                            <input asp-for="RememberMe"
+                                   type="checkbox"
+                                   id="rememberMe" />
+
+                            <span>Remember me</span>
+                        </label>
+
+                    </div>
+
+
+                    <!-- Sign In -->
+
+                    <button type="submit"
+                            class="btn-login"
+                            id="submitBtn">
+
+                        <span id="submitText">Sign in</span>
+
+                        <svg id="submitArrow"
+                             width="22" height="22"
+                             viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             aria-hidden="true">
+
+                            <path d="M5 12h14M13 6l6 6-6 6"/>
+
+                        </svg>
+
+                    </button>
+
+                </form>
+
+
+                <footer class="login-footer">
+                    CPCL • Treasury Management System
+                </footer>
+
+            </div>
+
+        </section>
+
+    </main>
+
 
     <script>
-        // ── Password toggle
-        document.getElementById('pwToggle')?.addEventListener('click', () => {
-            const pw   = document.getElementById('loginPassword');
-            const icon = document.getElementById('pwIcon');
-            const show = pw.type === 'password';
-            pw.type  = show ? 'text' : 'password';
-            icon.className = show ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
-        });
-
-        // ── Disable button on submit to prevent double-submit
-        document.getElementById('loginForm')?.addEventListener('submit', () => {
-            const btn = document.getElementById('submitBtn');
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>&nbsp; Signing in…';
-        });
-
-        // ── Particle canvas
         (() => {
-            const canvas = document.getElementById('bg');
-            if (!canvas) return;
-            const ctx = canvas.getContext('2d');
-            function resize() { canvas.width = innerWidth; canvas.height = innerHeight; }
-            resize();
-            window.addEventListener('resize', resize);
-            const N = 30;
-            const pts = Array.from({ length: N }, () => ({
-                x: Math.random() * innerWidth,
-                y: Math.random() * innerHeight,
-                r: Math.random() * 1.4 + 0.3,
-                vx: (Math.random() - .5) * .3,
-                vy: (Math.random() - .5) * .3,
-                hue: Math.random() > .5 ? '225,29,72' : '2,132,199',
-                a: Math.random() * .3 + .1
-            }));
-            function draw() {
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                for (let i = 0; i < N; i++) {
-                    for (let j = i + 1; j < N; j++) {
-                        const dx = pts[i].x - pts[j].x, dy = pts[i].y - pts[j].y;
-                        const d = Math.sqrt(dx*dx+dy*dy);
-                        if (d < 120) {
-                            ctx.beginPath();
-                            ctx.moveTo(pts[i].x, pts[i].y);
-                            ctx.lineTo(pts[j].x, pts[j].y);
-                            ctx.strokeStyle = `rgba(${pts[i].hue},${(1-d/120)*.07})`;
-                            ctx.lineWidth = .5;
-                            ctx.stroke();
+            "use strict";
+
+            // Password visibility
+            const password = document.getElementById("loginPassword");
+            const toggle = document.getElementById("pwToggle");
+            const icon = document.getElementById("pwIcon");
+
+            toggle?.addEventListener("click", () => {
+                const showPassword = password.type === "password";
+
+                password.type = showPassword ? "text" : "password";
+
+                toggle.setAttribute(
+                    "aria-label",
+                    showPassword ? "Hide password" : "Show password"
+                );
+
+                icon.innerHTML = showPassword
+                    ? '<path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.3 0 2.5-.3 3.5-.7"/>'
+                    : '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>';
+            });
+
+
+            // Prevent accidental double submission
+            const form = document.getElementById("loginForm");
+            const submitButton = document.getElementById("submitBtn");
+            const submitText = document.getElementById("submitText");
+            const submitArrow = document.getElementById("submitArrow");
+
+            form?.addEventListener("submit", () => {
+                if (!form.checkValidity()) {
+                    return;
+                }
+
+                submitButton.disabled = true;
+                submitText.textContent = "Signing in…";
+                submitArrow.innerHTML =
+                    '<path d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.36-6.36-2.12 2.12M7.76 16.24l-2.12 2.12m12.72 0-2.12-2.12M7.76 7.76 5.64 5.64"/>';
+                submitArrow.style.animation = "spin 1s linear infinite";
+            });
+
+            // Magnetic gold coins — smoothly attracted to the cursor
+            const coinLayer = document.getElementById("goldCoinLayer");
+            const coins = coinLayer
+                ? [...coinLayer.querySelectorAll(".gold-coin")]
+                : [];
+
+            if (coins.length &&
+                window.matchMedia("(pointer: fine)").matches &&
+                !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+
+                let pointerX = -1000;
+                let pointerY = -1000;
+                let animationFrame = null;
+
+                const coinPositions = coins.map(coin => ({
+                    element: coin.querySelector(".coin-face"),
+                    x: 0,
+                    y: 0
+                }));
+
+                window.addEventListener("pointermove", event => {
+                    pointerX = event.clientX;
+                    pointerY = event.clientY;
+
+                    if (!animationFrame) {
+                        animationFrame = requestAnimationFrame(updateCoins);
+                    }
+                }, { passive: true });
+
+                function updateCoins() {
+                    animationFrame = null;
+                    let stillMoving = false;
+
+                    for (const coin of coinPositions) {
+                        const rect = coin.element.getBoundingClientRect();
+                        const coinX = rect.left + rect.width / 2 - coin.x;
+                        const coinY = rect.top + rect.height / 2 - coin.y;
+
+                        const dx = pointerX - coinX;
+                        const dy = pointerY - coinY;
+                        const distance = Math.hypot(dx, dy);
+                        const radius = 190;
+                        const strength = distance < radius
+                            ? Math.pow(1 - distance / radius, 2) * 38
+                            : 0;
+
+                        const targetX = distance > 0 ? (dx / distance) * strength : 0;
+                        const targetY = distance > 0 ? (dy / distance) * strength : 0;
+
+                        coin.x += (targetX - coin.x) * 0.16;
+                        coin.y += (targetY - coin.y) * 0.16;
+
+                        coin.element.style.transform =
+                            `translate3d(${coin.x.toFixed(2)}px, ${coin.y.toFixed(2)}px, 0)`;
+
+                        if (Math.abs(targetX - coin.x) > 0.15 ||
+                            Math.abs(targetY - coin.y) > 0.15) {
+                            stillMoving = true;
                         }
                     }
+
+                    if (stillMoving) {
+                        animationFrame = requestAnimationFrame(updateCoins);
+                    }
                 }
-                for (const p of pts) {
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
-                    ctx.fillStyle = `rgba(${p.hue},${p.a})`;
-                    ctx.fill();
-                    p.x += p.vx; p.y += p.vy;
-                    if (p.x < 0) p.x = canvas.width;  if (p.x > canvas.width)  p.x = 0;
-                    if (p.y < 0) p.y = canvas.height; if (p.y > canvas.height) p.y = 0;
-                }
-                requestAnimationFrame(draw);
             }
-            draw();
+
         })();
     </script>
+
+    <style>
+        @@keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+
 </body>
 </html>

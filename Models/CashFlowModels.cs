@@ -8,13 +8,13 @@ namespace DotNetMvcTest.Models
         [Range(1, int.MaxValue, ErrorMessage = "FinancialYearId must be positive.")]
         public int FinancialYearId { get; set; } = 1;
 
-        [Required(ErrorMessage = "PR number is mandatory.")]
-        [StringLength(100, MinimumLength = 1, ErrorMessage = "PR number cannot exceed 100 characters.")]
-        public string PrNumber { get; set; } = string.Empty;
+        // PrNumber is ignored from request body; server always uses authenticated user's PR from claims.
+        [StringLength(100, ErrorMessage = "PR number cannot exceed 100 characters.")]
+        public string? PrNumber { get; set; }
 
-        [Required(ErrorMessage = "Remark is mandatory.")]
-        [StringLength(1000, MinimumLength = 1, ErrorMessage = "Remark cannot exceed 1000 characters.")]
-        public string Remark { get; set; } = string.Empty;
+        // Remark is optional — allow null or empty.
+        [StringLength(1000, ErrorMessage = "Remark cannot exceed 1000 characters.")]
+        public string? Remark { get; set; }
 
         [Required(ErrorMessage = "At least one cell change must be submitted.")]
         [MinLength(1, ErrorMessage = "Submission batch must contain at least one cell change.")]

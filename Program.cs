@@ -2,6 +2,7 @@
 using DotNetMvcTest.Data;
 using DotNetMvcTest.Models;
 using DotNetMvcTest.Services;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +27,91 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddControllersWithViews();
 
+// ── Persistent Data Protection Key Repository ──────────────────────
+var dpSection = builder.Configuration.GetSection("DataProtection");
+var configuredKeyPath = dpSection["KeyDirectory"];
+
+// Expand environment variables if present (e.g. %ProgramData%)
+var keyDirectoryPath = !string.IsNullOrWhiteSpace(configuredKeyPath)
+    ? Environment.ExpandEnvironmentVariables(configuredKeyPath)
+    : Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        "CPCL_Treasury",
+        "DataProtection-Keys");
+
+// If relative path, anchor to ContentRootPath
+if (!Path.IsPathRooted(keyDirectoryPath))
+{
+    keyDirectoryPath = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, keyDirectoryPath));
+}
+
+var keyDirectory = new DirectoryInfo(keyDirectoryPath);
+var currentIdentity = OperatingSystem.IsWindows()
+    ? System.Security.Principal.WindowsIdentity.GetCurrent().Name
+    : Environment.UserName;
+
+try
+{
+    // 1. Verify directory existence or create it
+    if (!keyDirectory.Exists)
+    {
+        keyDirectory.Create();
+        keyDirectory.Refresh();
+    }
+
+    // 2. Safe probe: Verify write, read, and delete permissions without creating/rotating keys
+    var probeFilePath = Path.Combine(keyDirectory.FullName, $".access_probe_{Guid.NewGuid():N}.tmp");
+    try
+    {
+        File.WriteAllText(probeFilePath, "DataProtection-Access-Probe");
+        var readContent = File.ReadAllText(probeFilePath);
+        if (readContent != "DataProtection-Access-Probe")
+        {
+            throw new IOException("Probe verification read mismatch.");
+        }
+    }
+    finally
+    {
+        if (File.Exists(probeFilePath))
+        {
+            File.Delete(probeFilePath);
+        }
+    }
+
+    // 3. Verify read access to all existing XML key files
+    var existingKeyFiles = keyDirectory.GetFiles("*.xml");
+    foreach (var keyFile in existingKeyFiles)
+    {
+        using var stream = keyFile.Open(FileMode.Open, FileAccess.Read, FileShare.Read);
+        // Validates file handle can be opened for read by the current process
+    }
+}
+catch (Exception ex)
+{
+    throw new InvalidOperationException(
+        $"CRITICAL: Data Protection key repository at '{keyDirectoryPath}' is not fully accessible. " +
+        $"Current Process Identity: '{currentIdentity}'. " +
+        $"Ensure this identity has Read, Write, and Modify NTFS permissions on '{keyDirectoryPath}'. " +
+        $"Inner Error: {ex.Message}", ex);
+}
+
+var appName = dpSection["ApplicationName"] ?? "CPCL.TreasuryManagement";
+var protectWithDpapi = dpSection.GetValue<bool>("ProtectKeysWithDpapi", true);
+var protectToLocalMachine = dpSection.GetValue<bool>("ProtectToLocalMachine", true);
+
+var dpBuilder = builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(keyDirectory)
+    .SetApplicationName(appName);
+
+if (OperatingSystem.IsWindows() && protectWithDpapi)
+{
+    dpBuilder.ProtectKeysWithDpapi(protectToLocalMachine: protectToLocalMachine);
+}
+
+// ── Company-Style PR Number Authentication & Services ─────────────
+builder.Services.AddScoped<IEmployeeAuthService, EmployeeAuthService>();
+builder.Services.AddSingleton<ICashFlowCalculationEngine, CashFlowCalculationEngine>();
+
 // ── EF Core InMemory Database (existing Products demo) ────────────
 // Intentionally kept on InMemory; the Products feature uses AppDbContext.
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -40,12 +126,13 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
     {
-        // Password policy
-        options.Password.RequiredLength         = 10;
-        options.Password.RequireDigit           = true;
-        options.Password.RequireUppercase       = true;
-        options.Password.RequireLowercase       = true;
-        options.Password.RequireNonAlphanumeric = true;
+        // Password policy — no minimum length, no complexity requirements (allows employee assigned passwords)
+        options.Password.RequiredLength         = 1;
+        options.Password.RequireDigit           = false;
+        options.Password.RequireUppercase       = false;
+        options.Password.RequireLowercase       = false;
+        options.Password.RequireNonAlphanumeric = false;
+        options.Password.RequiredUniqueChars    = 1;
 
         // Lockout policy
         options.Lockout.DefaultLockoutTimeSpan  = TimeSpan.FromMinutes(10);
@@ -192,6 +279,12 @@ using (var scope = app.Services.CreateScope())
 
         // Seed roles and optional initial administrator
         await IdentitySeeder.SeedAsync(scope.ServiceProvider);
+
+        // Seed 20 dummy employee records for PR Number authentication
+        await EmployeeSeeder.SeedAsync(scope.ServiceProvider);
+
+        // Ensure Cash Flow DB stored procedure and schema allow optional Remark
+        await CashFlowDbPatcher.PatchAsync(scope.ServiceProvider);
     }
     catch (Exception ex)
     {

@@ -40,7 +40,7 @@ BEGIN
         OldAmount        DECIMAL(19,4)        NULL,
         NewAmount        DECIMAL(19,4)        NULL,
         PrNumber         NVARCHAR(100)        NOT NULL,
-        Remark           NVARCHAR(1000)       NOT NULL,
+        Remark           NVARCHAR(1000)       NULL,
         ModifiedByUserId NVARCHAR(450)        NOT NULL,
         ModifiedByEmail  NVARCHAR(256)        NOT NULL,
         ModifiedAtUtc    DATETIME2(7)         NOT NULL CONSTRAINT DF_CashFlowAuditLog_ModifiedAtUtc DEFAULT (SYSUTCDATETIME()),
@@ -84,7 +84,7 @@ GO
 CREATE OR ALTER PROCEDURE dbo.usp_CashFlow_SaveBatch
     @FinancialYearId  INT,
     @PrNumber         NVARCHAR(100),
-    @Remark           NVARCHAR(1000),
+    @Remark           NVARCHAR(1000) = NULL,
     @ModifiedByUserId NVARCHAR(450),
     @ModifiedByEmail  NVARCHAR(256),
     @BatchId          UNIQUEIDENTIFIER,
@@ -103,8 +103,7 @@ BEGIN
     IF LTRIM(RTRIM(ISNULL(@PrNumber, ''))) = ''
         THROW 50003, 'PR number is mandatory.', 1;
 
-    IF LTRIM(RTRIM(ISNULL(@Remark, ''))) = ''
-        THROW 50003, 'Remark is mandatory for every save batch.', 1;
+    -- NOTE: Remark is optional. Mandatory check removed per CPCL specifications.
 
     IF LTRIM(RTRIM(ISNULL(@ModifiedByUserId, ''))) = '' OR LTRIM(RTRIM(ISNULL(@ModifiedByEmail, ''))) = ''
         THROW 50003, 'Authenticated identity context is required. Save rejected.', 1;
@@ -392,13 +391,13 @@ END
 GO
 
 -- ---------------------------------------------------------------------
--- 6. Update usp_CashFlow_GetStatementGrid to project RowVersion
+-- 6. Update usp_CashFlow_GetStatementGrid to project RowVersion & support dual Actual/Projected
 -- ---------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.usp_CashFlow_GetStatementGrid
     @FinancialYearId INT,
     @FromDate        DATE,
     @ToDate          DATE,
-    @ValueType       VARCHAR(12) = 'Actual'
+    @ValueType       VARCHAR(12) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -411,14 +410,14 @@ BEGIN
         c.DisplayOrder,
         c.RowType,
         d.EntryDate,
-        @ValueType AS ValueType,
+        ISNULL(d.ValueType, ISNULL(@ValueType, 'Actual')) AS ValueType,
         d.Amount,
         CAST(d.[RowVersion] AS VARBINARY(8)) AS [RowVersion]
     FROM dbo.CashFlowCategories c
     LEFT JOIN dbo.CashFlowDailyValues d
         ON  d.CategoryId       = c.CategoryId
         AND d.FinancialYearId  = @FinancialYearId
-        AND d.ValueType        = @ValueType
+        AND (@ValueType IS NULL OR @ValueType = 'All' OR d.ValueType = @ValueType)
         AND d.EntryDate       >= @FromDate
         AND d.EntryDate       <= @ToDate
     WHERE c.IsActive = 1
@@ -434,7 +433,7 @@ BEGIN
         999,
         'Total',
         d.EntryDate,
-        @ValueType,
+        d.ValueType,
         SUM(d.Amount),
         NULL AS [RowVersion]
     FROM dbo.CashFlowDailyValues d
@@ -444,10 +443,10 @@ BEGIN
         AND c.IsActive    = 1
         AND c.RowType     = 'Detail'
     WHERE d.FinancialYearId = @FinancialYearId
-      AND d.ValueType       = @ValueType
+      AND (@ValueType IS NULL OR @ValueType = 'All' OR d.ValueType = @ValueType)
       AND d.EntryDate      >= @FromDate
       AND d.EntryDate      <= @ToDate
-    GROUP BY d.EntryDate
+    GROUP BY d.EntryDate, d.ValueType
 
     UNION ALL
 
@@ -459,7 +458,7 @@ BEGIN
         999,
         'Total',
         d.EntryDate,
-        @ValueType,
+        d.ValueType,
         SUM(d.Amount),
         NULL AS [RowVersion]
     FROM dbo.CashFlowDailyValues d
@@ -469,10 +468,10 @@ BEGIN
         AND c.IsActive    = 1
         AND c.RowType     = 'Detail'
     WHERE d.FinancialYearId = @FinancialYearId
-      AND d.ValueType       = @ValueType
+      AND (@ValueType IS NULL OR @ValueType = 'All' OR d.ValueType = @ValueType)
       AND d.EntryDate      >= @FromDate
       AND d.EntryDate      <= @ToDate
-    GROUP BY d.EntryDate
+    GROUP BY d.EntryDate, d.ValueType
 
     UNION ALL
 
@@ -484,14 +483,14 @@ BEGIN
         c.DisplayOrder,
         c.RowType,
         d.EntryDate,
-        @ValueType,
+        ISNULL(d.ValueType, ISNULL(@ValueType, 'Actual')) AS ValueType,
         d.Amount,
         CAST(d.[RowVersion] AS VARBINARY(8)) AS [RowVersion]
     FROM dbo.CashFlowCategories c
     LEFT JOIN dbo.CashFlowDailyValues d
         ON  d.CategoryId       = c.CategoryId
         AND d.FinancialYearId  = @FinancialYearId
-        AND d.ValueType        = @ValueType
+        AND (@ValueType IS NULL OR @ValueType = 'All' OR d.ValueType = @ValueType)
         AND d.EntryDate       >= @FromDate
         AND d.EntryDate       <= @ToDate
     WHERE c.IsActive = 1

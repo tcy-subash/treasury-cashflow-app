@@ -1,16 +1,16 @@
+@using DotNetMvcTest.Services
+@inject IEmployeeAuthService AuthService
 @{
     ViewData["Title"] = "Cash Flow Statement";
     Layout = "_Layout";
-    var isAuditor = User.IsInRole("Auditor") && !User.IsInRole("Administrator") && !User.IsInRole("TreasuryManager");
-    var canEdit = User.IsInRole("Administrator") || User.IsInRole("TreasuryManager") || User.IsInRole("TreasuryExecutive");
-    var canViewAudit = User.IsInRole("Administrator") || User.IsInRole("TreasuryManager") || User.IsInRole("Auditor");
+    var currentPr = User.Identity?.Name ?? string.Empty;
+    var isSuper = User.IsInRole("SuperAdministrator") || AuthService.IsSuperAdministrator(currentPr);
+    var isAuditor = !isSuper && User.IsInRole("Auditor") && !User.IsInRole("Administrator") && !User.IsInRole("TreasuryManager");
+    var canEdit = isSuper || User.IsInRole("Administrator") || User.IsInRole("TreasuryManager") || User.IsInRole("TreasuryExecutive");
+    var canViewAudit = isSuper || User.IsInRole("Administrator") || User.IsInRole("TreasuryManager") || User.IsInRole("Auditor");
 }
 
 <style>
-/* ================================================================
-   CASHFLOW PAGE — LIGHT BRIGHT FUTURISTIC REDESIGN
-   Luminous Frosted Glass · High-Tech Neon Accents · Crisp Geometry
-   ================================================================ */
 
 .cashflow-page {
     width: 100%;
@@ -130,6 +130,8 @@
    ================================================================ */
 
 .filter-card {
+    position: relative;
+    z-index: 40;
     display: flex;
     align-items: flex-end;
     flex-wrap: wrap;
@@ -143,17 +145,20 @@
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
 }
 
-.date-field,
-.value-type-field {
-    display: flex;
-    flex: 1 1 140px;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
+.filter-card.has-open-dropdown,
+.filter-card:has(.print-dropdown-wrap.open) {
+    z-index: 60;
 }
 
-.date-field label,
-.value-type-field label {
+.date-field {
+    display: flex;
+    flex: 0 1 180px;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 140px;
+}
+
+.date-field label {
     color: #64748b;
     font-size: 10px;
     font-weight: 700;
@@ -161,8 +166,7 @@
     letter-spacing: 1.2px;
 }
 
-.date-field input,
-.value-type-field select {
+.date-field input {
     width: 100%;
     height: 40px;
     padding: 0 12px;
@@ -179,8 +183,7 @@
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
 }
 
-.date-field input:focus,
-.value-type-field select:focus {
+.date-field input:focus {
     outline: none;
     border-color: #e11d48;
     background: #ffffff;
@@ -191,11 +194,6 @@
     filter: none;
     cursor: pointer;
     opacity: 0.65;
-}
-
-.value-type-field select option {
-    background: #ffffff;
-    color: #0f172a;
 }
 
 .btn-primary {
@@ -409,12 +407,57 @@
 
 .summary-value {
     font-family: 'JetBrains Mono', monospace;
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 800;
     letter-spacing: -0.5px;
     color: #0f172a;
     font-variant-numeric: tabular-nums;
     margin: 0 0 6px;
+}
+
+.summary-val-split {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.5px;
+    font-variant-numeric: tabular-nums;
+    margin: 0 0 6px;
+    flex-wrap: wrap;
+}
+
+.val-tag {
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 5px;
+    border-radius: 4px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+}
+
+.val-tag-act {
+    background: rgba(5, 150, 105, 0.12);
+    color: #059669;
+    border: 1px solid rgba(5, 150, 105, 0.25);
+}
+
+.val-tag-proj {
+    background: rgba(2, 132, 199, 0.12);
+    color: #0284c7;
+    border: 1px solid rgba(2, 132, 199, 0.25);
+}
+
+.val-num {
+    font-size: 16px;
+    color: #0f172a;
+}
+
+.val-sep {
+    color: #cbd5e1;
+    font-weight: 400;
 }
 
 .summary-note {
@@ -492,8 +535,8 @@
 
 .statement-table th,
 .statement-table td {
-    min-width: 90px;
-    padding: 10px 13px;
+    min-width: 82px;
+    padding: 8px 10px;
     border-right: 1px solid rgba(226, 232, 240, 0.8);
     border-bottom: 1px solid rgba(226, 232, 240, 0.8);
     text-align: right;
@@ -515,10 +558,36 @@
     backdrop-filter: blur(8px);
 }
 
+.statement-table .date-header {
+    text-align: right;
+    background: #f8fafc;
+    color: #0f172a;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid rgba(203, 213, 225, 0.9);
+}
+
+.statement-table .sno-column,
+.statement-table .sno-cell {
+    width: 52px;
+    min-width: 52px;
+    max-width: 52px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: #475569;
+    font-size: 11px;
+}
+
+.statement-table thead th.sno-column {
+    text-align: center;
+    background: #f1f5f9;
+}
+
 .statement-table .category-column {
-    width: 220px;
-    min-width: 220px;
-    max-width: 220px;
+    width: 230px;
+    min-width: 230px;
+    max-width: 260px;
     text-align: left;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -527,11 +596,12 @@
     color: #1e293b;
 }
 
-.statement-table th:nth-child(1),
-.statement-table th:nth-child(2),
-.statement-table td:nth-child(1),
-.statement-table td:nth-child(2) {
-    min-width: 100px;
+.statement-table .proj-annual-col,
+.statement-table .act-annual-col,
+.statement-table .proj-annual-cell,
+.statement-table .act-annual-cell {
+    width: 95px;
+    min-width: 95px;
 }
 
 .statement-table .amount-cell {
@@ -556,6 +626,35 @@
     background: #f8fafc;
     color: #0f172a;
     font-weight: 700;
+}
+
+.statement-table .header-row td {
+    background: #f1f5f9;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: 0.6px;
+    border-top: 1px solid rgba(203, 213, 225, 0.95);
+    border-bottom: 1px solid rgba(203, 213, 225, 0.95);
+}
+
+.statement-table .header-row .category-column {
+    background: #f1f5f9;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.statement-table .balance-row td {
+    background: #faf5ff;
+    font-weight: 700;
+    color: #4c1d95;
+    border-top: 1px solid rgba(216, 180, 254, 0.6);
+    border-bottom: 1px solid rgba(216, 180, 254, 0.6);
+}
+
+.statement-table .balance-row .category-column {
+    background: #faf5ff;
+    font-weight: 700;
+    color: #4c1d95;
 }
 
 .statement-table .empty-cell {
@@ -627,82 +726,331 @@
     box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.25);
 }
 
+/* Excel-style active cell indication */
+.statement-table td.daily-cell.editable-cell:focus-within {
+    outline: 2px solid #e11d48 !important;
+    outline-offset: -2px;
+    background: rgba(225, 29, 72, 0.08) !important;
+    z-index: 1;
+}
+
+.statement-table .daily-edit-input {
+    caret-color: #e11d48;
+}
+
+.statement-table .daily-cell.pending-confirmation-cell {
+    color: #94a3b8;
+    font-style: italic;
+    cursor: not-allowed;
+}
+
 /* ================================================================
    MODAL DIALOGS (SAVE & AUDIT HISTORY)
    ================================================================ */
 
-.modal-backdrop {
+/* --- Shared backdrop for all modals ---------------------------------- */
+/* .modal-backdrop {
     position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    height: 100vh;
     inset: 0;
-    z-index: 9999;
-    background: rgba(15, 23, 42, 0.6);
+    z-index: 100000;
+    background: rgba(15, 23, 42, 0.40);
     backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 20px;
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
-    transition: opacity 0.2s ease;
+    transition: opacity 0.2s ease, visibility 0.2s ease;
+} */
+/* Custom Cash Flow modal overlay */
+.cf-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+
+    background: rgba(15, 23, 42, 0.22);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+
+    transition: opacity 0.2s ease, visibility 0.2s ease;
 }
 
-.modal-backdrop.active {
+.cf-modal-overlay.active {
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
 }
 
+.cf-modal-overlay.active .modal-card {
+    transform: scale(1) translateY(0);
+}
+
+/* .modal-backdrop.active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+} */
+
+/* In-modal error banner (replaces browser alerts) */
+.modal-error-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    background: rgba(225, 29, 72, 0.16);
+    border: 1px solid rgba(225, 29, 72, 0.45);
+    border-radius: 10px;
+    color: #fca5a5;
+    padding: 10px 14px;
+    font-size: 12px;
+    line-height: 1.45;
+    margin-bottom: 14px;
+}
+.modal-error-banner i {
+    font-size: 14px;
+    color: #f43f5e;
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+.modal-error-banner span {
+    flex: 1;
+}
+
+/* --- Generic modal card ---------------------------------------------- */
 .modal-card {
-    background: #ffffff;
-    border-radius: 16px;
-    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2);
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 20px;
+    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(255,255,255,0.04) inset;
     width: 100%;
-    max-width: 580px;
+    max-width: 560px;
     max-height: 90vh;
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    transform: scale(0.95);
-    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    transform: scale(0.94) translateY(12px);
+    transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    color: #e2e8f0;
 }
 
 .modal-card.modal-large {
     max-width: 1050px;
 }
 
-.modal-backdrop.active .modal-card {
-    transform: scale(1);
+/* .modal-backdrop.active .modal-card {
+    transform: scale(1) translateY(0);
+} */
+
+
+
+/* ================================================================
+   CASH FLOW — SAVE MODAL (LIGHT GLASS DESIGN)
+   Matches the Cash Flow page design system
+   ================================================================ */
+
+#saveModal.cf-modal-overlay {
+    background: rgba(15, 23, 42, 0.28);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+#saveModal .modal-card {
+    background: rgba(255, 255, 255, 0.97);
+    border: 1px solid rgba(226, 232, 240, 0.95);
+    border-radius: 18px;
+    color: #0f172a;
+    box-shadow:
+        0 24px 65px rgba(15, 23, 42, 0.18),
+        0 1px 0 rgba(255, 255, 255, 0.95) inset;
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+/* Header */
+#saveModal .modal-header {
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+#saveModal .modal-header h3 {
+    color: #0f172a;
+    font-weight: 800;
+}
+
+#saveModal .modal-header h3 i {
+    color: #059669;
+}
+
+#saveModal .modal-close-btn {
+    color: #64748b;
+    background: #f1f5f9;
+}
+
+#saveModal .modal-close-btn:hover {
+    color: #e11d48;
+    background: #fff1f2;
+}
+
+/* Modal description */
+#saveModal .save-modal-lead {
+    color: #64748b;
+}
+
+#saveModal .save-modal-lead strong {
+    color: #0284c7;
+}
+
+/* Employee PR badge */
+#saveModal .save-modal-pr-pill {
+    background: rgba(2, 132, 199, 0.08);
+    border: 1px solid rgba(2, 132, 199, 0.25);
+    color: #0284c7;
+}
+
+/* Pending changes preview */
+#saveModal .batch-preview-list {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+#saveModal .batch-preview-list .batch-item {
+    border-bottom: 1px solid #f1f5f9;
+}
+
+#saveModal .batch-item-label {
+    color: #475569;
+}
+
+#saveModal .batch-item-change {
+    color: #059669;
+}
+
+/* Remark label and textarea */
+#saveModal .form-group label {
+    color: #475569;
+}
+
+#saveModal .form-group textarea {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    color: #0f172a;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+#saveModal .form-group textarea::placeholder {
+    color: #94a3b8;
+}
+
+#saveModal .form-group textarea:focus {
+    border-color: #0284c7;
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+}
+
+/* Footer */
+#saveModal .modal-footer {
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+}
+
+#saveModal .btn-glass-cancel {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #475569;
+}
+
+#saveModal .btn-glass-cancel:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+#saveModal .btn-glass-confirm {
+    background: linear-gradient(135deg, #059669, #047857);
+    box-shadow: 0 4px 14px rgba(5, 150, 105, 0.22);
+}
+
+/* Error message */
+#saveModal .modal-error-banner {
+    background: #fff1f2;
+    border: 1px solid #fecdd3;
+    color: #be123c;
+}
+    
+
+/* --- Save modal glass card ------------------------------------------- */
+#saveModal .modal-card {
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    border-radius: 20px;
+
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+
+    box-shadow:
+        0 24px 70px rgba(15, 23, 42, 0.18),
+        0 1px 0 rgba(255, 255, 255, 0.9) inset;
+
+    color: #0f172a;
 }
 
 .modal-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 18px 24px;
-    border-bottom: 1px solid #e2e8f0;
-    background: #f8fafc;
+    padding: 18px 22px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.03);
 }
 
 .modal-header h3 {
     margin: 0;
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 700;
-    color: #0f172a;
+    color: #f1f5f9;
     display: flex;
     align-items: center;
     gap: 10px;
+    letter-spacing: 0.01em;
 }
 
 .modal-close-btn {
     border: none;
-    background: transparent;
-    font-size: 18px;
-    color: #64748b;
+    background: rgba(255,255,255,0.06);
+    border-radius: 8px;
+    font-size: 16px;
+    color: #94a3b8;
     cursor: pointer;
-    padding: 4px;
+    padding: 5px 9px;
+    line-height: 1;
+    transition: background 0.15s, color 0.15s;
+}
+.modal-close-btn:hover {
+    background: rgba(225,29,72,0.18);
+    color: #fca5a5;
 }
 
 .modal-body {
-    padding: 24px;
+    padding: 22px;
     overflow-y: auto;
     font-size: 13px;
 }
@@ -711,11 +1059,151 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 12px;
-    padding: 16px 24px;
-    border-top: 1px solid #e2e8f0;
-    background: #f8fafc;
+    gap: 10px;
+    padding: 14px 22px;
+    border-top: 1px solid rgba(255,255,255,0.07);
+    background: rgba(255,255,255,0.02);
 }
+
+/* --- Save modal specifics -------------------------------------------- */
+#saveModal .save-modal-lead {
+    margin: 0 0 14px;
+    color: #94a3b8;
+    font-size: 13px;
+    line-height: 1.6;
+}
+#saveModal .save-modal-lead strong {
+    color: #38bdf8;
+    font-weight: 700;
+}
+#saveModal .save-modal-pr-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(2,132,199,0.15);
+    border: 1px solid rgba(2,132,199,0.3);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    color: #38bdf8;
+    margin-bottom: 16px;
+    font-weight: 600;
+}
+
+/* batch preview list */
+.batch-preview-list {
+    max-height: 180px;
+    overflow-y: auto;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px;
+    background: rgba(0,0,0,0.25);
+    margin-bottom: 16px;
+    padding: 2px 0;
+}
+.batch-preview-list .batch-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    font-size: 12px;
+    gap: 10px;
+}
+.batch-preview-list .batch-item:last-child { border-bottom: none; }
+.batch-item-label { color: #94a3b8; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.batch-item-change { color: #4ade80; font-weight: 600; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+
+/* remark field */
+#saveModal .form-group label {
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 7px;
+    display: block;
+}
+#saveModal .form-group textarea {
+    width: 100%;
+    box-sizing: border-box;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 10px;
+    color: #e2e8f0;
+    font-size: 13px;
+    padding: 10px 12px;
+    resize: vertical;
+    min-height: 72px;
+    font-family: inherit;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    outline: none;
+}
+#saveModal .form-group textarea::placeholder { color: #475569; }
+#saveModal .form-group textarea:focus {
+    border-color: rgba(2,132,199,0.5);
+    box-shadow: 0 0 0 3px rgba(2,132,199,0.12);
+}
+
+/* footer buttons */
+#saveModal .btn-glass-cancel {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 10px;
+    color: #94a3b8;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 20px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+#saveModal .btn-glass-cancel:hover {
+    background: rgba(255,255,255,0.10);
+    color: #e2e8f0;
+}
+#saveModal .btn-glass-confirm {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%);
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 22px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    box-shadow: 0 4px 14px rgba(5,150,105,0.35);
+    transition: opacity 0.15s, box-shadow 0.15s;
+}
+#saveModal .btn-glass-confirm:hover:not(:disabled) {
+    opacity: 0.92;
+    box-shadow: 0 6px 20px rgba(5,150,105,0.5);
+}
+#saveModal .btn-glass-confirm:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* audit modal card stays light for readability */
+#auditModal .modal-card {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
+}
+#auditModal .modal-header {
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+}
+#auditModal .modal-header h3 { color: #0f172a; }
+#auditModal .modal-close-btn {
+    background: transparent;
+    color: #64748b;
+    border-radius: 4px;
+}
+#auditModal .modal-close-btn:hover { background: #f1f5f9; color: #0f172a; }
+#auditModal .modal-body { color: #0f172a; }
+#auditModal .modal-footer { background: #f8fafc; border-top: 1px solid #e2e8f0; }
 
 .form-group {
     margin-bottom: 16px;
@@ -819,9 +1307,691 @@
     text-align: right;
     font-family: 'JetBrains Mono', monospace;
 }
+
+
+/* ================================================================
+   POST-SAVE SUCCESS ANIMATION
+   ================================================================ */
+
+.cf-success-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 30000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.25);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .25s ease, visibility .25s ease;
+}
+
+.cf-success-overlay.active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.cf-success-card {
+    width: 100%;
+    max-width: 390px;
+    padding: 34px 30px;
+    text-align: center;
+    background: rgba(255, 255, 255, .98);
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    box-shadow: 0 24px 70px rgba(15, 23, 42, .18);
+    transform: translateY(18px) scale(.96);
+    transition: transform .35s cubic-bezier(.16, 1, .3, 1);
+}
+
+.cf-success-overlay.active .cf-success-card {
+    transform: translateY(0) scale(1);
+}
+
+.cf-success-icon {
+    width: 76px;
+    height: 76px;
+    margin: 0 auto 18px;
+}
+
+.cf-success-icon svg {
+    width: 100%;
+    height: 100%;
+}
+
+.cf-success-circle {
+    fill: #dcfce7;
+    stroke: #059669;
+    stroke-width: 2;
+    stroke-dasharray: 151;
+    stroke-dashoffset: 151;
+}
+
+.cf-success-check {
+    fill: none;
+    stroke: #059669;
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 40;
+    stroke-dashoffset: 40;
+}
+
+.cf-success-overlay.active .cf-success-circle {
+    animation: cfDrawCircle .55s ease forwards;
+}
+
+.cf-success-overlay.active .cf-success-check {
+    animation: cfDrawCheck .4s .45s ease forwards;
+}
+
+@@keyframes cfDrawCircle {
+    to { stroke-dashoffset: 0; }
+}
+
+@@keyframes cfDrawCheck {
+    to { stroke-dashoffset: 0; }
+}
+
+.cf-success-card h2 {
+    margin: 0 0 8px;
+    color: #0f172a;
+    font-size: 21px;
+    font-weight: 800;
+}
+
+.cf-success-card > p {
+    margin: 0 0 22px;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.cf-success-count {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px;
+    margin-bottom: 16px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.cf-success-count strong {
+    color: #059669;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 26px;
+    font-weight: 800;
+}
+
+.cf-success-count span {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.cf-success-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #047857;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+@@media (prefers-reduced-motion: reduce) {
+    .cf-success-overlay,
+    .cf-success-card {
+        transition: none;
+    }
+
+    .cf-success-overlay.active .cf-success-circle,
+    .cf-success-overlay.active .cf-success-check {
+        animation: none;
+        stroke-dashoffset: 0;
+    }
+}
+
+/* ================================================================
+   PRINT DROPDOWN TOOLBAR COMPONENT
+   ================================================================ */
+
+.print-dropdown-wrap {
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 auto;
+    z-index: 10;
+}
+
+.print-dropdown-wrap.open {
+    z-index: 100;
+}
+
+.print-btn {
+    position: relative;
+    padding-right: 14px;
+}
+
+.print-chevron {
+    font-size: 9px;
+    color: #64748b;
+    margin-left: 2px;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.print-dropdown-wrap.open .print-chevron {
+    transform: rotate(180deg);
+}
+
+.print-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 240px;
+    background: rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(203, 213, 225, 0.9);
+    border-radius: 12px;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
+    padding: 6px;
+    z-index: 1000;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-6px) scale(0.97);
+    transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.18s ease;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.print-dropdown-wrap.open .print-dropdown-menu {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+}
+
+.print-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #1e293b;
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.print-dropdown-item:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.print-dropdown-item:active {
+    background: #e2e8f0;
+}
+
+.print-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.print-dot-inflow {
+    background: #059669;
+    box-shadow: 0 0 6px rgba(5, 150, 105, 0.45);
+}
+
+.print-dot-outflow {
+    background: #e11d48;
+    box-shadow: 0 0 6px rgba(225, 29, 72, 0.45);
+}
+
+.print-dot-borrowing {
+    background: #0284c7;
+    box-shadow: 0 0 6px rgba(2, 132, 199, 0.45);
+}
+
+.print-item-text {
+    flex: 1;
+}
+
+.print-item-hint {
+    font-size: 10px;
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.print-dropdown-divider {
+    height: 1px;
+    background: #e2e8f0;
+    margin: 4px 6px;
+}
+
+.print-item-all {
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.print-all-icon {
+    font-size: 12px;
+    color: #6366f1;
+    width: 12px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.print-item-badge {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #4f46e5;
+    background: rgba(99, 102, 241, 0.1);
+    padding: 2px 7px;
+    border-radius: 99px;
+    letter-spacing: 0.2px;
+}
+
+/* Screen mode: hide print header */
+#cfPrintHeader {
+    display: none;
+}
+
+/* Responsive adjustment for print dropdown */
+@@media (max-width: 768px) {
+    .print-dropdown-wrap {
+        width: 100%;
+    }
+    .print-btn {
+        width: 100%;
+        justify-content: center;
+    }
+    .print-dropdown-menu {
+        width: 100%;
+        right: auto;
+        left: 0;
+    }
+}
+
+/* ================================================================
+   PRINT STYLES FOR CASH FLOW STATEMENT (A4 LANDSCAPE)
+   ================================================================ */
+@@page {
+    size: A4 landscape;
+    margin: 8mm 10mm;
+}
+
+@@media print {
+    /* Hide all browser / app chrome & screen-only elements */
+    html, body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
+        font-size: 8pt !important;
+        line-height: 1.25 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    #particle-canvas,
+    body::before,
+    body::after,
+    .hud-corner,
+    .glass-header,
+    .page-navigation-card,
+    .cf-page-banner,
+    .filter-card,
+    .status-message,
+    .summary-grid,
+    .cf-modal-overlay,
+    .modal-backdrop,
+    .cf-success-overlay,
+    #saveModal,
+    #auditModal {
+        display: none !important;
+        visibility: hidden !important;
+    }
+
+    /* Container resets so content is never clipped */
+    .app-main,
+    .cashflow-page,
+    .cashflow-shell,
+    #statementSections {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: none !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        overflow: visible !important;
+        position: static !important;
+    }
+
+    /* Print Header layout & corporate branding */
+    #cfPrintHeader {
+        display: block !important;
+        border-bottom: 2px solid #0f172a !important;
+        padding-bottom: 8px !important;
+        margin-bottom: 12px !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
+
+    .print-header-top {
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: flex-start !important;
+        margin-bottom: 6px !important;
+    }
+
+    .print-org-title {
+        font-size: 13pt !important;
+        font-weight: 800 !important;
+        color: #0f172a !important;
+        letter-spacing: 0.5px !important;
+        line-height: 1.2 !important;
+    }
+
+    .print-org-subtitle {
+        font-size: 8pt !important;
+        font-weight: 700 !important;
+        color: #475569 !important;
+        letter-spacing: 1px !important;
+        margin-top: 2px !important;
+    }
+
+    .print-badge-fy {
+        text-align: right !important;
+        border: 1.5px solid #0f172a !important;
+        padding: 3px 10px !important;
+        border-radius: 4px !important;
+        background: #f8fafc !important;
+    }
+
+    .print-fy-label {
+        display: block !important;
+        font-size: 6.5pt !important;
+        font-weight: 700 !important;
+        color: #64748b !important;
+        letter-spacing: 0.5px !important;
+    }
+
+    .print-fy-val {
+        font-size: 10pt !important;
+        font-weight: 800 !important;
+        color: #0f172a !important;
+        font-family: 'JetBrains Mono', monospace !important;
+    }
+
+    .print-header-main {
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: flex-end !important;
+        padding-top: 4px !important;
+    }
+
+    .print-report-title-wrap {
+        display: flex !important;
+        align-items: baseline !important;
+        gap: 10px !important;
+    }
+
+    .print-report-title {
+        font-size: 14pt !important;
+        font-weight: 800 !important;
+        color: #0f172a !important;
+        margin: 0 !important;
+    }
+
+    .print-section-tag {
+        display: inline-block !important;
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 4px !important;
+        padding: 2px 8px !important;
+        font-size: 8pt !important;
+        font-weight: 700 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.3px !important;
+    }
+
+    .print-meta-grid {
+        display: flex !important;
+        gap: 20px !important;
+        font-size: 8pt !important;
+    }
+
+    .print-meta-item {
+        display: flex !important;
+        flex-direction: column !important;
+        text-align: right !important;
+    }
+
+    .print-meta-label {
+        font-size: 6.5pt !important;
+        font-weight: 700 !important;
+        color: #64748b !important;
+        letter-spacing: 0.5px !important;
+    }
+
+    .print-meta-val {
+        color: #0f172a !important;
+        font-weight: 700 !important;
+        font-family: 'JetBrains Mono', monospace !important;
+        font-size: 8pt !important;
+    }
+
+    /* Section Visibility Filtering based on body data-print-section */
+    body[data-print-section="inflow"] section[data-section="outflow"],
+    body[data-print-section="inflow"] section[data-section="borrowing"] {
+        display: none !important;
+    }
+
+    body[data-print-section="outflow"] section[data-section="inflow"],
+    body[data-print-section="outflow"] section[data-section="borrowing"] {
+        display: none !important;
+    }
+
+    body[data-print-section="borrowing"] section[data-section="inflow"],
+    body[data-print-section="borrowing"] section[data-section="outflow"] {
+        display: none !important;
+    }
+
+    /* Statement Section print formatting */
+    .statement-section {
+        margin: 0 0 16px 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        page-break-inside: auto !important;
+        break-inside: auto !important;
+    }
+
+    .section-heading {
+        background: #f1f5f9 !important;
+        border: 1px solid #cbd5e1 !important;
+        border-bottom: 2px solid #0f172a !important;
+        padding: 4px 8px !important;
+        margin-bottom: 0 !important;
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+
+    .section-heading h2 {
+        color: #0f172a !important;
+        font-size: 10pt !important;
+        font-weight: 800 !important;
+        margin: 0 !important;
+    }
+
+    .section-badge {
+        font-size: 7pt !important;
+        padding: 2px 6px !important;
+        border-radius: 3px !important;
+        border: 1px solid #94a3b8 !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-weight: 700 !important;
+    }
+
+    /* Full-width unclipped tables */
+    .table-scroll {
+        overflow: visible !important;
+        max-height: none !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .statement-table {
+        width: 100% !important;
+        min-width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 7.5pt !important;
+        font-family: 'JetBrains Mono', monospace !important;
+        background: #ffffff !important;
+        margin-bottom: 0 !important;
+        page-break-inside: auto !important;
+        break-inside: auto !important;
+    }
+
+    .statement-table thead {
+        display: table-header-group !important; /* Repeats table header across pages */
+    }
+
+    .statement-table tbody {
+        display: table-row-group !important;
+    }
+
+    .statement-table tr {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+
+    .statement-table th,
+    .statement-table td {
+        padding: 3px 5px !important;
+        border: 1px solid #cbd5e1 !important;
+        color: #0f172a !important;
+        background: #ffffff !important;
+        position: static !important;
+        font-size: 7.5pt !important;
+        line-height: 1.25 !important;
+    }
+
+    .statement-table thead th {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+        font-weight: 700 !important;
+        text-align: right !important;
+        border-bottom: 2px solid #0f172a !important;
+    }
+
+    .statement-table thead th.category-column {
+        text-align: left !important;
+    }
+
+    .statement-table thead th.sno-column,
+    .statement-table .sno-cell {
+        width: 32px !important;
+        min-width: 32px !important;
+        max-width: 35px !important;
+        text-align: center !important;
+        font-size: 7.5pt !important;
+        font-weight: 700 !important;
+    }
+
+    .statement-table .category-column {
+        width: auto !important;
+        min-width: 120px !important;
+        max-width: 190px !important;
+        font-family: 'Inter', sans-serif !important;
+        font-size: 7.5pt !important;
+        font-weight: 600 !important;
+        color: #0f172a !important;
+        text-align: left !important;
+        white-space: normal !important;
+        word-break: break-word !important;
+    }
+
+    .statement-table .header-row td {
+        background: #e2e8f0 !important;
+        color: #0f172a !important;
+        font-weight: 800 !important;
+        font-size: 8pt !important;
+        text-transform: uppercase !important;
+        padding-top: 5px !important;
+        padding-bottom: 5px !important;
+    }
+
+    .statement-table .total-row td,
+    .statement-table .balance-row td {
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+        font-weight: 800 !important;
+        border-top: 2px solid #0f172a !important;
+        border-bottom: 2px solid #0f172a !important;
+    }
+
+    .statement-table .amount-cell {
+        text-align: right !important;
+        color: #0f172a !important;
+        font-variant-numeric: tabular-nums !important;
+    }
+
+    .statement-table .editable-cell {
+        cursor: default !important;
+    }
+    .statement-table .dirty-cell {
+        background: #ffffff !important;
+        color: #0f172a !important;
+    }
+    .statement-table .dirty-cell::before {
+        display: none !important;
+    }
+}
+
+/* Center Cash Flow date filters and action buttons */
+.filter-card {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 16px;
+    width: 100%;
+}
+
 </style>
 
-<div class="cashflow-page" data-can-edit="@canEdit.ToString().ToLower()" data-is-auditor="@isAuditor.ToString().ToLower()">
+<div class="cashflow-page" data-can-edit="@canEdit.ToString().ToLower()" data-is-auditor="@isAuditor.ToString().ToLower()" data-user-pr="@currentPr">
 <div class="cashflow-shell">
 
     <!-- Page Banner -->
@@ -856,14 +2026,6 @@
                    max="2027-03-31" />
         </div>
 
-        <label class="value-type-field" for="valueType">
-            Value type
-            <select id="valueType">
-                <option value="Actual">Actual</option>
-                <option value="Projected">Projected</option>
-            </select>
-        </label>
-
         <button type="button" id="loadStatementBtn" class="btn-primary">
             <i class="fa-solid fa-bolt" style="margin-right:6px;"></i>Load Statement
         </button>
@@ -884,6 +2046,43 @@
                 Audit History
             </button>
         }
+
+        <!-- Unified Print Dropdown -->
+        <div class="print-dropdown-wrap" id="printDropdownWrap">
+            <button type="button"
+                    id="printMenuBtn"
+                    class="btn-secondary print-btn"
+                    aria-haspopup="true"
+                    aria-expanded="false"
+                    title="Print Cash Flow Statement">
+                <i class="fa-solid fa-print"></i>
+                <span>Print</span>
+                <i class="fa-solid fa-chevron-down print-chevron"></i>
+            </button>
+            <div class="print-dropdown-menu" id="printDropdownMenu" role="menu" aria-label="Print Options">
+                <button type="button" class="print-dropdown-item" role="menuitem" data-print-type="inflow">
+                    <span class="print-dot print-dot-inflow"></span>
+                    <span class="print-item-text">Cash Inflow</span>
+                    <span class="print-item-hint">Receipts</span>
+                </button>
+                <button type="button" class="print-dropdown-item" role="menuitem" data-print-type="outflow">
+                    <span class="print-dot print-dot-outflow"></span>
+                    <span class="print-item-text">Cash Outflow</span>
+                    <span class="print-item-hint">Payments</span>
+                </button>
+                <button type="button" class="print-dropdown-item" role="menuitem" data-print-type="borrowing">
+                    <span class="print-dot print-dot-borrowing"></span>
+                    <span class="print-item-text">Borrowings</span>
+                    <span class="print-item-hint">Finance</span>
+                </button>
+                <div class="print-dropdown-divider"></div>
+                <button type="button" class="print-dropdown-item print-item-all" role="menuitem" data-print-type="all">
+                    <i class="fa-solid fa-file-lines print-all-icon"></i>
+                    <span class="print-item-text">All Reports</span>
+                    <span class="print-item-badge">Full Statement</span>
+                </button>
+            </div>
+        </div>
     </section>
 
     <!-- Status Message -->
@@ -897,34 +2096,85 @@
         <article class="summary-card opening-card">
             <div class="summary-icon"><i class="fa-solid fa-wallet"></i></div>
             <div class="summary-label">Opening Balance</div>
-            <div class="summary-value" id="openingBalance">—</div>
-            <div class="summary-note">Balance at selected date</div>
+            <div class="summary-val-split" id="openingBalance">
+                <span class="val-tag val-tag-act">ACT</span> <span class="val-num" id="openingBalanceAct">—</span>
+                <span class="val-sep">|</span>
+                <span class="val-tag val-tag-proj">PROJ</span> <span class="val-num" id="openingBalanceProj">—</span>
+            </div>
+            <div class="summary-note">Opening balance at from-date</div>
         </article>
 
         <article class="summary-card receipts-card">
             <div class="summary-icon"><i class="fa-solid fa-arrow-trend-up"></i></div>
             <div class="summary-label">Receipts</div>
-            <div class="summary-value" id="receiptsAmount">—</div>
-            <div class="summary-note">Selected value type</div>
+            <div class="summary-val-split" id="receiptsAmount">
+                <span class="val-tag val-tag-act">ACT</span> <span class="val-num" id="receiptsAmountAct">—</span>
+                <span class="val-sep">|</span>
+                <span class="val-tag val-tag-proj">PROJ</span> <span class="val-num" id="receiptsAmountProj">—</span>
+            </div>
+            <div class="summary-note">Total receipts across loaded dates</div>
         </article>
 
         <article class="summary-card payments-card">
             <div class="summary-icon"><i class="fa-solid fa-arrow-trend-down"></i></div>
             <div class="summary-label">Payments</div>
-            <div class="summary-value" id="paymentsAmount">—</div>
-            <div class="summary-note">Selected value type</div>
+            <div class="summary-val-split" id="paymentsAmount">
+                <span class="val-tag val-tag-act">ACT</span> <span class="val-num" id="paymentsAmountAct">—</span>
+                <span class="val-sep">|</span>
+                <span class="val-tag val-tag-proj">PROJ</span> <span class="val-num" id="paymentsAmountProj">—</span>
+            </div>
+            <div class="summary-note">Total payments across loaded dates</div>
         </article>
 
         <article class="summary-card closing-card">
             <div class="summary-icon"><i class="fa-solid fa-vault"></i></div>
             <div class="summary-label">Closing Balance</div>
-            <div class="summary-value" id="closingBalance">—</div>
-            <div class="summary-note">As calculated by cash flow balance rules</div>
+            <div class="summary-val-split" id="closingBalance">
+                <span class="val-tag val-tag-act">ACT</span> <span class="val-num" id="closingBalanceAct">—</span>
+                <span class="val-sep">|</span>
+                <span class="val-tag val-tag-proj">PROJ</span> <span class="val-num" id="closingBalanceProj">—</span>
+            </div>
+            <div class="summary-note">Calculated closing balance as of to-date</div>
         </article>
     </section>
 
     <!-- Statement Tables -->
     <main id="statementSections" aria-label="Cash flow statement sections">
+        <!-- Print Header (Visible ONLY during print) -->
+        <header id="cfPrintHeader" class="cf-print-header" aria-hidden="true">
+            <div class="print-header-top">
+                <div class="print-org-brand">
+                    <div class="print-org-title">CHENNAI PETROLEUM CORPORATION LIMITED</div>
+                    <div class="print-org-subtitle">TREASURY MANAGEMENT SYSTEM &bull; CASH FLOW REPORT</div>
+                </div>
+                <div class="print-badge-fy">
+                    <span class="print-fy-label">FINANCIAL YEAR</span>
+                    <span class="print-fy-val">2026–27</span>
+                </div>
+            </div>
+            
+            <div class="print-header-main">
+                <div class="print-report-title-wrap">
+                    <h1 class="print-report-title" id="printReportTitle">Cash Flow Statement</h1>
+                    <span class="print-section-tag" id="printSectionTag">All Reports</span>
+                </div>
+                <div class="print-meta-grid">
+                    <div class="print-meta-item">
+                        <span class="print-meta-label">STATEMENT PERIOD</span>
+                        <strong class="print-meta-val" id="printDateRange">—</strong>
+                    </div>
+                    <div class="print-meta-item">
+                        <span class="print-meta-label">CURRENCY / UNIT</span>
+                        <strong class="print-meta-val">Amounts in ₹ crore</strong>
+                    </div>
+                    <div class="print-meta-item">
+                        <span class="print-meta-label">GENERATED ON</span>
+                        <strong class="print-meta-val" id="printTimestamp">—</strong>
+                    </div>
+                </div>
+            </div>
+        </header>
+
         <section class="statement-section" data-section="inflow">
             <div class="section-heading">
                 <h2><i class="fa-solid fa-circle-arrow-down" style="color:#059669;margin-right:8px;font-size:12px;"></i>Cash Inflow</h2>
@@ -957,7 +2207,7 @@
 
         <section class="statement-section" data-section="borrowing">
             <div class="section-heading">
-                <h2><i class="fa-solid fa-landmark" style="color:#0284c7;margin-right:8px;font-size:12px;"></i>Cash Credit &amp; Borrowings</h2>
+                <h2><i class="fa-solid fa-landmark" style="color:#0284c7;margin-right:8px;font-size:12px;"></i>Borrowings</h2>
                 <span class="section-badge">FINANCE</span>
             </div>
             <div class="table-scroll">
@@ -977,33 +2227,71 @@
 <!-- ================================================================
      SAVE CONFIRMATION MODAL
      ================================================================ -->
-<div id="saveModal" class="modal-backdrop">
+<div id="saveModal" class="cf-modal-overlay">
+
     <div class="modal-card">
         <div class="modal-header">
-            <h3><i class="fa-solid fa-floppy-disk" style="color:#059669;"></i> Commit Cash Flow Changes</h3>
-            <button type="button" class="modal-close-btn" id="cancelSaveBtn">&times;</button>
+            <h3><i class="fa-solid fa-floppy-disk" style="color:#4ade80;"></i> Commit Cash Flow Changes</h3>
+            <button type="button" class="modal-close-btn" id="cancelSaveBtn" title="Close">&times;</button>
         </div>
         <div class="modal-body">
-            <p style="margin-top:0;color:#64748b;">
-                You are committing <strong id="modalPendingCount" style="color:#0f172a;">0</strong> cell change(s) in an atomic batch.
+            <p class="save-modal-lead">
+                You are committing <strong id="modalPendingCount">0</strong> cell change(s) in an atomic batch.
             </p>
-            <div class="batch-preview-list" id="batchPreviewList"></div>
 
-            <div class="form-group">
-                <label for="savePrNumber">PR Number (Mandatory) *</label>
-                <input type="text" id="savePrNumber" placeholder="e.g. PR-2026-10-0042" required autocomplete="off" />
+            <!-- Who is saving (server-resolved, displayed for transparency) -->
+            <div class="save-modal-pr-pill">
+                <i class="fa-solid fa-user-shield" style="font-size:11px;"></i>
+                <span id="saveModalPrDisplay">Loading…</span>
             </div>
 
+            <!-- In-modal error banner (replaces browser alerts) -->
+            <div id="saveModalError" class="modal-error-banner" style="display:none;" role="alert">
+                <i class="fa-solid fa-circle-exclamation"></i>
+                <span id="saveModalErrorText"></span>
+            </div>
+
+            <!-- Change preview list -->
+            <div class="batch-preview-list" id="batchPreviewList"></div>
+
+            <!-- Remark — optional -->
             <div class="form-group">
-                <label for="saveRemark">Remark / Justification (Mandatory) *</label>
-                <textarea id="saveRemark" rows="3" placeholder="Provide reason for this financial modification..." required></textarea>
+                <label for="saveRemark">Remark / Justification <span style="color:#475569;font-weight:400;text-transform:none;">(optional)</span></label>
+                <textarea id="saveRemark" rows="3" placeholder="Describe the reason for this modification…"></textarea>
             </div>
         </div>
         <div class="modal-footer">
-            <button type="button" class="btn-secondary" id="closeSaveModalBtn">Cancel</button>
-            <button type="button" class="btn-success" id="confirmSaveBtn">
-                <i class="fa-solid fa-check"></i> Confirm &amp; Save Batch
+            <button type="button" class="btn-glass-cancel" id="closeSaveModalBtn">Cancel</button>
+            <button type="button" class="btn-glass-confirm" id="confirmSaveBtn">
+                <i class="fa-solid fa-check"></i> Confirm &amp; Save
             </button>
+        </div>
+    </div>
+</div>
+
+
+<!-- POST-SAVE SUCCESS ANIMATION -->
+<div id="saveSuccessOverlay" class="cf-success-overlay"
+     role="status" aria-live="polite" aria-hidden="true">
+    <div class="cf-success-card">
+        <div class="cf-success-icon">
+            <svg viewBox="0 0 52 52" aria-hidden="true">
+                <circle class="cf-success-circle" cx="26" cy="26" r="24" />
+                <path class="cf-success-check" d="M14 27 L22 35 L39 17" />
+            </svg>
+        </div>
+
+        <h2>Changes Saved!</h2>
+        <p>Your Cash Flow statement has been successfully updated.</p>
+
+        <div class="cf-success-count">
+            <strong id="successRowsCount">0</strong>
+            <span>records committed successfully</span>
+        </div>
+
+        <div class="cf-success-status">
+            <i class="fa-solid fa-shield-halved"></i>
+            Transaction completed
         </div>
     </div>
 </div>
@@ -1011,7 +2299,8 @@
 <!-- ================================================================
      AUDIT HISTORY MODAL
      ================================================================ -->
-<div id="auditModal" class="modal-backdrop">
+<div id="auditModal" class="cf-modal-overlay">
+
     <div class="modal-card modal-large">
         <div class="modal-header">
             <h3><i class="fa-solid fa-clock-rotate-left" style="color:#0284c7;"></i> Cash Flow Audit History</h3>
@@ -1081,24 +2370,45 @@
 
     const fromInput           = document.getElementById("fromDate");
     const toInput             = document.getElementById("toDate");
-    const valueTypeInput      = document.getElementById("valueType");
     const loadButton          = document.getElementById("loadStatementBtn");
     const saveButton          = document.getElementById("saveChangesBtn");
     const pendingBadge        = document.getElementById("pendingChangesCount");
     const viewAuditBtn        = document.getElementById("viewAuditHistoryBtn");
     const statusMessage       = document.getElementById("statusMessage");
 
+    // Unified Print Controls & Header elements
+    const printDropdownWrap   = document.getElementById("printDropdownWrap");
+    const printMenuBtn        = document.getElementById("printMenuBtn");
+    const printDropdownMenu   = document.getElementById("printDropdownMenu");
+    const printReportTitle    = document.getElementById("printReportTitle");
+    const printSectionTag     = document.getElementById("printSectionTag");
+    const printDateRange      = document.getElementById("printDateRange");
+    const printTimestamp      = document.getElementById("printTimestamp");
+
     // Modal elements
     const saveModal           = document.getElementById("saveModal");
+    const saveSuccessOverlay = document.getElementById("saveSuccessOverlay");
+    const successRowsCount = document.getElementById("successRowsCount");
     const cancelSaveBtn       = document.getElementById("cancelSaveBtn");
     const closeSaveModalBtn   = document.getElementById("closeSaveModalBtn");
     const confirmSaveBtn      = document.getElementById("confirmSaveBtn");
     const modalPendingCount   = document.getElementById("modalPendingCount");
     const batchPreviewList    = document.getElementById("batchPreviewList");
-    const savePrNumberInput   = document.getElementById("savePrNumber");
+    const saveModalPrDisplay  = document.getElementById("saveModalPrDisplay");
+    const saveModalError      = document.getElementById("saveModalError");
+    const saveModalErrorText  = document.getElementById("saveModalErrorText");
     const saveRemarkInput     = document.getElementById("saveRemark");
 
     const auditModal          = document.getElementById("auditModal");
+
+    // Move modals directly to document.body to guarantee they escape all parent
+    // stacking contexts, overflow boundaries, and layout wrappers.
+    if (saveModal && saveModal.parentElement !== document.body) {
+        document.body.appendChild(saveModal);
+    }
+    if (auditModal && auditModal.parentElement !== document.body) {
+        document.body.appendChild(auditModal);
+    }
     const closeAuditModalBtn  = document.getElementById("closeAuditModalBtn");
     const auditTableBody      = document.getElementById("auditTableBody");
     const applyAuditFilterBtn = document.getElementById("applyAuditFilterBtn");
@@ -1115,10 +2425,95 @@
 
     // Sections
     const statementSections = [
-        { key: "inflow",    match: /inflow|cash\s*in/i },
-        { key: "outflow",   match: /outflow|cash\s*out/i },
-        { key: "borrowing", match: /borrow|loan|credit|commercial|short.term|rupee|finance/i }
+        { key: "inflow",    title: "Cash Inflow",  match: /inflow|cash\s*in/i },
+        { key: "outflow",   title: "Cash Outflow", match: /outflow|cash\s*out/i },
+        { key: "borrowing", title: "Borrowings",   match: /borrow|loan|credit|commercial|short.term|rupee|finance/i }
     ];
+
+    // =========================================================
+    // EXACT ROW SPECIFICATIONS (THREE GRIDS & EXACT LABELS/ORDER)
+    // S.No is not hardcoded; it is dynamically resolved from the backend
+    // =========================================================
+    const gridDefinitions = {
+        inflow: [
+            { name: "OPENING BALANCE", categoryId: 20, rowType: "Opening", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "CASH INFLOW", categoryId: null, rowType: "Header", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "SALES - MANALI", categoryId: 26, rowType: "Detail", serialNumber: null, projAnnual: 8.00, actAnnual: 9.56 },
+            { name: "OTHER RECEIPTS", categoryId: 27, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "SALES - Terminal & Other OMCs", categoryId: 28, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "EXCISE DUTY", categoryId: 29, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "SALES TAX / GST", categoryId: 30, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "SHORT TERM LOAN -SBI", categoryId: 31, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "SHORT TERM LOAN -CC as WCL", categoryId: 32, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "SHORT TERM LOAN - Others", categoryId: 33, rowType: "Detail", serialNumber: null, projAnnual: 132.48, actAnnual: 132.48 },
+            { name: "SHORT TERM FC - SBI", categoryId: 34, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "SHORT TERM FC - Others", categoryId: 35, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "TREPS", categoryId: 90, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "HDFC TAX CARD", categoryId: 91, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "COMMERCIAL PAPER", categoryId: 36, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "COMMERCIAL PAPER- SBI", categoryId: 37, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "LONG TERM- RUPEE", categoryId: 38, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "LONG TERM- FC", categoryId: 39, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "INVESTMENT MATURITY - Income", categoryId: 40, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "INVESTMENT MATURITY - Principal", categoryId: 41, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "Total Cash Inflow", categoryId: 42, rowType: "Total", serialNumber: null, projAnnual: 140.48, actAnnual: 142.04, isCalculated: true }
+        ],
+        outflow: [
+            { name: "CASH OUTFLOW", categoryId: null, rowType: "Header", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "CRUDE - IOC", categoryId: 46, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "CRUDE - ONGC / OTHERS", categoryId: 47, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "CRUDE - CBR", categoryId: 48, rowType: "Detail", serialNumber: null, projAnnual: 22.88, actAnnual: 22.88 },
+            { name: "CUST. DUTY / WHARFAGE / FREIGHT", categoryId: 49, rowType: "Detail", serialNumber: null, projAnnual: 1.00, actAnnual: 0.54 },
+            { name: "EXCISE DUTY", categoryId: 50, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "SALES TAX / GST (Incl TDS)", categoryId: 51, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "PROJECT - PLAN & NON PLAN", categoryId: 52, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "LONG TERM RUPEE LOANS", categoryId: 53, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "LONG TERM FC LOANS", categoryId: 54, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "INTEREST - OIDB / OTHER LT LOANS", categoryId: 55, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "SHORT TERM LOAN - SBI REPAY", categoryId: 56, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "SHORT TERM LOAN-Others REPAY", categoryId: 57, rowType: "Detail", serialNumber: null, projAnnual: 112.48, actAnnual: 114.38 },
+            { name: "TREPS", categoryId: 92, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "HDFC TAX CARD", categoryId: 93, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "SHORT TERM LOAN - PREPAYMENT", categoryId: 58, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "COMMERCIAL PAPER REPAY", categoryId: 59, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "COMMERCIAL PAPER REPAY - SBI", categoryId: 60, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "FOREIGN CURRENCY LOAN REPAY- SBI", categoryId: 61, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "FOREIGN CURRENCY LOAN REPAY - Others", categoryId: 62, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "INCOME TAX", categoryId: 63, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "Payroll & Off cycle", categoryId: 64, rowType: "Detail", serialNumber: null, projAnnual: 0.30, actAnnual: 0.09 },
+            { name: "PUR.CONT.MISC", categoryId: 65, rowType: "Detail", serialNumber: null, projAnnual: 4.00, actAnnual: 3.91 },
+            { name: "INVESTMENTS", categoryId: 66, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "INTEREST", categoryId: 67, rowType: "Detail", serialNumber: null, projAnnual: 0.02, actAnnual: 0.02 },
+            { name: "DIVIDEND - EQUITY", categoryId: 68, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "DIVIDEND - PREFERENCE", categoryId: 69, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "Total Cash Outflow", categoryId: 70, rowType: "Total", serialNumber: null, projAnnual: 140.68, actAnnual: 141.82, isCalculated: true }
+        ],
+        borrowing: [
+            { name: "CLOSING BALANCE", categoryId: 71, rowType: "Closing", serialNumber: null, projAnnual: 0.16, actAnnual: 0.58, isCalculated: true },
+            { name: "CASH CREDIT - SBI", categoryId: 72, rowType: "Detail", serialNumber: null, projAnnual: 0.00, actAnnual: 0.00, isCalculated: true },
+            { name: "Short term Re Loans - SBI", categoryId: 73, rowType: "Detail", serialNumber: null, projAnnual: 0.0013, actAnnual: 0.0013, isCalculated: true },
+            { name: "Commercial paper - SBI", categoryId: 74, rowType: "Detail", serialNumber: null, projAnnual: 0.00, actAnnual: 0.00, isCalculated: true },
+            { name: "Total SBI Utilization", categoryId: 75, rowType: "Subtotal", serialNumber: null, projAnnual: 0.0013, actAnnual: 0.0013, isCalculated: true },
+            { name: "Short term Re Loans - Others", categoryId: 76, rowType: "Detail", serialNumber: null, projAnnual: 1629.07, actAnnual: 1627.17, isCalculated: true },
+            { name: "Commercial paper - Others", categoryId: 77, rowType: "Detail", serialNumber: null, projAnnual: 643.06, actAnnual: 643.06, isCalculated: true },
+            { name: "TREPS", categoryId: 94, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "HDFC TAX CARD", categoryId: 95, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Total Rupee Others", categoryId: 78, rowType: "Subtotal", serialNumber: null, projAnnual: 2272.13, actAnnual: 2270.23, isCalculated: true },
+            { name: "Total Commercial paper Limit utilized", categoryId: 79, rowType: "Subtotal", serialNumber: null, projAnnual: 643.06, actAnnual: 643.06, isCalculated: true },
+            { name: "Total Short Term Rupee Borrowoings", categoryId: 80, rowType: "Subtotal", serialNumber: null, projAnnual: 2272.13, actAnnual: 2270.23, isCalculated: true },
+            { name: "Short term FC - SBI", categoryId: 81, rowType: "Detail", serialNumber: null, projAnnual: 0.00, actAnnual: 0.00, isCalculated: true },
+            { name: "Short term FC - Others", categoryId: 82, rowType: "Detail", serialNumber: null, projAnnual: 0.00, actAnnual: 0.00, isCalculated: true },
+            { name: "Total Short Term FC Borrowoings", categoryId: 83, rowType: "Subtotal", serialNumber: null, projAnnual: 0.00, actAnnual: 0.00, isCalculated: true },
+            { name: "Total Short Term Borrowoings", categoryId: 84, rowType: "Subtotal", serialNumber: null, projAnnual: 2272.13, actAnnual: 2270.23, isCalculated: true },
+            { name: "Long Term Rupee Borrowings", categoryId: 85, rowType: "Detail", serialNumber: null, projAnnual: 764.37, actAnnual: 764.37, isCalculated: true },
+            { name: "Long Term FC Borrowings", categoryId: 86, rowType: "Detail", serialNumber: null, projAnnual: 0.00, actAnnual: 0.00, isCalculated: true },
+            { name: "Total Long Term Borrowings", categoryId: 87, rowType: "Subtotal", serialNumber: null, projAnnual: 764.37, actAnnual: 764.37, isCalculated: true },
+            { name: "Total Borrowings", categoryId: 88, rowType: "Total", serialNumber: null, projAnnual: 3036.50, actAnnual: 3034.60, isCalculated: true },
+            { name: "Borrowings to Networth", categoryId: 89, rowType: "Ratio", serialNumber: null, projAnnual: 0.26, actAnnual: 0.26, isCalculated: true },
+            { name: "Short Term Borrowing - WCDL exl TREPS", categoryId: 98, rowType: "Subtotal", serialNumber: null, projAnnual: 1516.59, actAnnual: 1514.69, isCalculated: true, pendingConfirmation: true },
+            { name: "SBI UTILISATION FOR THE QUARTER AS ON DATE", categoryId: 99, rowType: "Ratio", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true }
+        ]
+    };
 
     // =========================================================
     // STATE: PENDING EDITS & LIVE DATA
@@ -1126,11 +2521,11 @@
     // =========================================================
     const pendingChanges = new Map();
 
-    // Cache of loaded data
-    let currentActualRows    = [];
-    let currentProjectedRows = [];
-    let currentDates         = [];
-    let currentSummaryBase   = null;
+    // Data maps
+    let actualDataMap             = new Map(); // `${catId}_${date}` -> { amount, rowVersion }
+    let projectedAnnualMap        = new Map(); // `${catId}` -> amount
+    let categorySerialNumberMap   = new Map(); // `${catId}` -> serialNumber
+    let currentDates              = [];
 
     // =========================================================
     // HELPERS
@@ -1141,15 +2536,32 @@
         return key === undefined ? null : row[key];
     }
 
-    function amount(value) {
+    function amount(value, isRatio = false) {
         if (value === null || value === undefined || value === "") return "—";
         const number = Number(value);
-        return Number.isFinite(number)
-            ? number.toLocaleString("en-IN", {
+        if (!Number.isFinite(number)) return "—";
+        return isRatio
+            ? number.toFixed(4)
+            : number.toLocaleString("en-IN", {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
-              })
-            : "—";
+              });
+    }
+
+    function getPreviousDate(dateStr) {
+        const d = new Date(dateStr + "T00:00:00");
+        d.setDate(d.getDate() - 1);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function formatHeaderDate(dateStr) {
+        const d = new Date(dateStr + "T00:00:00");
+        const day = String(d.getDate()).padStart(2, "0");
+        const month = d.toLocaleDateString("en-GB", { month: "short" });
+        return `${day} ${month}`;
     }
 
     function datesBetween(from, to) {
@@ -1186,63 +2598,6 @@
         statusMessage.className = `status-message visible ${type}`;
     }
 
-    function isFormulaOrTotalCategory(cat) {
-        const type = (cat.rowType || "").toLowerCase();
-        const name = (cat.name || "").toLowerCase();
-        return type.includes("total") || type.includes("subtotal") || type.includes("ratio") ||
-               name.includes("total") || name.includes("subtotal");
-    }
-
-    // =========================================================
-    // DATA EXTRACTION & AGGREGATION
-    // =========================================================
-    function belongsToSection(row, section) {
-        return section.match.test(String(field(row, "sectionName") ?? ""));
-    }
-
-    function getCategoryGroups(actualRows, projectedRows, section) {
-        const groups = new Map();
-
-        function addRows(rows, valueType) {
-            for (const row of rows) {
-                if (!belongsToSection(row, section)) continue;
-
-                const id        = String(field(row, "categoryId"));
-                const entryDate = String(field(row, "entryDate") ?? "").slice(0, 10);
-                const rowVer    = field(row, "rowVersion");
-
-                if (!groups.has(id)) {
-                    groups.set(id, {
-                        id:        Number(id),
-                        name:      String(field(row, "categoryName") ?? "Unnamed category"),
-                        order:     Number(field(row, "displayOrder") ?? 0),
-                        rowType:   String(field(row, "rowType") ?? ""),
-                        section:   String(field(row, "sectionName") ?? ""),
-                        actual:    new Map(),
-                        projected: new Map(),
-                        actualRowVer:    new Map(),
-                        projectedRowVer: new Map()
-                    });
-                }
-
-                const cat = groups.get(id);
-                if (entryDate) {
-                    const targetMap = valueType === "Actual" ? cat.actual : cat.projected;
-                    const verMap    = valueType === "Actual" ? cat.actualRowVer : cat.projectedRowVer;
-                    targetMap.set(entryDate, field(row, "amount"));
-                    if (rowVer) verMap.set(entryDate, rowVer);
-                }
-            }
-        }
-
-        addRows(actualRows,    "Actual");
-        addRows(projectedRows, "Projected");
-
-        return [...groups.values()].sort(
-            (a, b) => a.order - b.order || a.name.localeCompare(b.name)
-        );
-    }
-
     function getEffectiveAmount(catId, date, valueType, originalValue) {
         const key = `${catId}_${date}_${valueType}`;
         if (pendingChanges.has(key)) {
@@ -1254,7 +2609,7 @@
     // =========================================================
     // RENDERING
     // =========================================================
-    function renderSection(section, actualRows, projectedRows, dates) {
+    function renderSection(section, dates) {
         const container = document.querySelector(`[data-section="${section.key}"]`);
         if (!container) return;
 
@@ -1265,299 +2620,643 @@
         head.replaceChildren();
         body.replaceChildren();
 
-        const selectedType = valueTypeInput.value;
+        // 1. Single-tier Header (No ACT/PROJ subcolumns)
         const headerRow = document.createElement("tr");
 
-        const thProj = document.createElement("th"); thProj.textContent = "Projected"; thProj.scope = "col";
-        const thAct  = document.createElement("th"); thAct.textContent = "Actual"; thAct.scope = "col";
-        const thCat  = document.createElement("th"); thCat.textContent = "Category"; thCat.className = "category-column"; thCat.scope = "col";
+        // Column 1: S.No (Continuous sequence across Inflow -> Outflow -> Borrowing)
+        const thSNo = document.createElement("th");
+        thSNo.textContent = "S.No";
+        thSNo.className = "sno-column";
+        thSNo.scope = "col";
+        thSNo.title = "Serial Number (continuous across all grids)";
+        headerRow.appendChild(thSNo);
 
-        headerRow.appendChild(thProj);
-        headerRow.appendChild(thAct);
+        // Column 2: Particulars (Category Name)
+        const thCat = document.createElement("th");
+        thCat.textContent = "Particulars";
+        thCat.className = "category-column";
+        thCat.scope = "col";
         headerRow.appendChild(thCat);
 
-        for (const date of dates) {
-            const th = document.createElement("th");
-            const parsed = new Date(`${date}T00:00:00`);
-            th.textContent = parsed.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
-            th.scope = "col";
-            th.dataset.date = date;
-            headerRow.appendChild(th);
+        // Column 3: PROJECTED (Annual predicted value)
+        const thProj = document.createElement("th");
+        thProj.textContent = "PROJECTED";
+        thProj.className = "amount-cell proj-annual-col";
+        thProj.scope = "col";
+        thProj.title = "Annual predicted amount (hardcoded/projected database reference)";
+        headerRow.appendChild(thProj);
+
+        // Column 4: ACTUAL (Actual value separate from annual projected)
+        const thAct = document.createElement("th");
+        thAct.textContent = "ACTUAL";
+        thAct.className = "amount-cell act-annual-col";
+        thAct.scope = "col";
+        thAct.title = "Actual value (separate from annual projected)";
+        headerRow.appendChild(thAct);
+
+        // Date Columns (Single column per date, displaying daily Actual amount)
+        for (let i = 0; i < dates.length; i++) {
+            const date = dates[i];
+            const thDate = document.createElement("th");
+            thDate.textContent = formatHeaderDate(date);
+            if (i === 0) {
+                thDate.title = `Previous day opening reference (${date})`;
+            } else {
+                thDate.title = date;
+            }
+            thDate.dataset.date = date;
+            thDate.scope = "col";
+            thDate.className = "date-header";
+            headerRow.appendChild(thDate);
         }
+
         head.appendChild(headerRow);
 
-        const categories = getCategoryGroups(actualRows, projectedRows, section);
+        // 2. Body Rows according to exact grid definition
+        const rowsDef = gridDefinitions[section.key] || [];
 
-        if (categories.length === 0) {
-            const row = document.createElement("tr");
-            const emptyCell = document.createElement("td");
-            emptyCell.className = "empty-cell";
-            emptyCell.colSpan = dates.length + 3;
-            emptyCell.textContent = "No records for this section.";
-            row.appendChild(emptyCell);
-            body.appendChild(row);
+        for (const rowDef of rowsDef) {
+            const tr = document.createElement("tr");
+
+            if (rowDef.rowType === "Header") {
+                tr.classList.add("header-row");
+            } else if (rowDef.rowType === "Total" || rowDef.rowType === "Subtotal") {
+                tr.classList.add("total-row");
+            } else if (rowDef.rowType === "Opening" || rowDef.rowType === "Closing") {
+                tr.classList.add("balance-row");
+            }
+
+            if (rowDef.categoryId) tr.dataset.categoryId = rowDef.categoryId;
+            tr.dataset.rowType = rowDef.rowType;
+            tr.dataset.section = section.key;
+
+            // Column 1: S.No (Driven dynamically by backend API/database SerialNumber field)
+            const tdSNo = document.createElement("td");
+            tdSNo.className = "sno-cell";
+            const effSNo = rowDef.categoryId ? categorySerialNumberMap.get(Number(rowDef.categoryId)) : null;
+            tdSNo.textContent = (effSNo !== null && effSNo !== undefined && rowDef.rowType !== "Header") ? effSNo : "";
+            tdSNo.dataset.colType = "sno";
+            tr.appendChild(tdSNo);
+
+            // Column 2: Particulars (Category Label)
+            const tdName = document.createElement("td");
+            tdName.className = "category-column";
+            tdName.textContent = rowDef.name;
+            tr.appendChild(tdName);
+
+            // Column 3: PROJECTED (Annual predicted value from database projected amounts or preset)
+            const tdProjAnnual = document.createElement("td");
+            tdProjAnnual.className = "amount-cell proj-annual-cell";
+            const apiProjAnnual = rowDef.categoryId ? projectedAnnualMap.get(rowDef.categoryId) : null;
+            const effProjAnnual = (apiProjAnnual !== undefined && apiProjAnnual !== null) ? apiProjAnnual : rowDef.projAnnual;
+            tdProjAnnual.textContent = amount(effProjAnnual, rowDef.rowType === "Ratio");
+            tdProjAnnual.dataset.colType = "projected-annual";
+            tr.appendChild(tdProjAnnual);
+
+            // Column 4: ACTUAL (Actual value separate from annual projected)
+            const tdActAnnual = document.createElement("td");
+            tdActAnnual.className = "amount-cell act-annual-cell";
+            tdActAnnual.textContent = amount(rowDef.actAnnual, rowDef.rowType === "Ratio");
+            tdActAnnual.dataset.colType = "actual-annual";
+            tr.appendChild(tdActAnnual);
+
+            // Date cells (One column per date: Daily Actual amount)
+            for (let i = 0; i < dates.length; i++) {
+                const date = dates[i];
+                const catId = rowDef.categoryId;
+
+                const tdCell = document.createElement("td");
+                tdCell.className = "amount-cell daily-cell";
+                tdCell.dataset.date = date;
+                tdCell.dataset.valueType = "Actual";
+                tdCell.dataset.categoryName = rowDef.name;
+
+                if (catId) {
+                    tdCell.dataset.categoryId = catId;
+                    const mapItem = actualDataMap.get(`${catId}_${date}`);
+                    const origAct = mapItem ? mapItem.amount : null;
+                    const effAct  = getEffectiveAmount(catId, date, "Actual", origAct);
+                    tdCell.dataset.originalValue = origAct === null ? "" : String(origAct);
+                    tdCell.textContent = amount(effAct, rowDef.rowType === "Ratio");
+
+                    const keyAct = `${catId}_${date}_Actual`;
+                    if (pendingChanges.has(keyAct)) {
+                        tdCell.classList.add("dirty-cell");
+                    }
+
+                    if (mapItem && mapItem.rowVersion) {
+                        tdCell.dataset.rowVersion = mapItem.rowVersion;
+                    }
+
+                    // Only eligible detail cells that are NOT calculated are editable
+                    if (rowDef.rowType === "Detail" && !rowDef.isCalculated && canEdit && !isAuditor) {
+                        tdCell.classList.add("editable-cell");
+                        tdCell.title = `Click to edit Actual (${rowDef.name} - ${date})`;
+                    } else if (rowDef.pendingConfirmation) {
+                        tdCell.classList.add("pending-confirmation-cell");
+                        tdCell.title = "Pending Business Confirmation";
+                    }
+                } else {
+                    tdCell.textContent = rowDef.rowType === "Header" ? "" : "—";
+                }
+                tr.appendChild(tdCell);
+            }
+
+            body.appendChild(tr);
+        }
+    }
+
+    // =========================================================
+    // CLIENT-SIDE REACTIVE RECALCULATION ENGINE
+    // =========================================================
+    const FY_CONFIG = {
+        baseOpeningBalance: 33.5510,
+        indAsNetWorth: 11811.66,
+        sbiSanctionLimit: 3000.00,
+        baseBorrowingBalances: {
+            73: 0.001284,
+            76: 1609.9682,
+            85: 764.3720,
+            72: 0.0,
+            74: 0.0,
+            77: 0.0,
+            81: 0.0,
+            82: 0.0,
+            86: 0.0,
+            94: 0.0,
+            95: 0.0
+        }
+    };
+
+    const INFLOW_DETAIL_IDS = [26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 90, 91, 36, 37, 38, 39, 40, 41];
+    const OUTFLOW_DETAIL_IDS = [46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 92, 93, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69];
+
+    function getQuarterStartDateStr(dateStr) {
+        const parts = dateStr.split("-");
+        const y = Number(parts[0]);
+        const m = Number(parts[1]);
+        if (m >= 4 && m <= 6) return `${y}-04-01`;
+        if (m >= 7 && m <= 9) return `${y}-07-01`;
+        if (m >= 10 && m <= 12) return `${y}-10-01`;
+        return `${y}-01-01`;
+    }
+
+    function getDaysBetween(date1Str, date2Str) {
+        const d1 = new Date(date1Str + "T00:00:00");
+        const d2 = new Date(date2Str + "T00:00:00");
+        return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+    }
+
+    function getEffectiveDetailAmount(catId, date) {
+        const key = `${catId}_${date}_Actual`;
+        if (pendingChanges.has(key)) {
+            const v = pendingChanges.get(key).newAmount;
+            return (v !== null && v !== undefined && v !== "") ? Number(v) : 0;
+        }
+        const item = actualDataMap.get(`${catId}_${date}`);
+        if (item && item.amount !== null && item.amount !== undefined) {
+            return Number(item.amount);
+        }
+        return 0;
+    }
+
+    function recalculateGridState() {
+        if (!currentDates || currentDates.length === 0) return;
+
+        // Sort dates chronologically
+        const sortedDates = [...currentDates].sort();
+
+        // Range of dates strictly within FY
+        const validDates = sortedDates.filter(d => d >= fyStartDate && d <= fyEndDate);
+        if (validDates.length === 0) return;
+
+        // Rolling debt balances
+        const rollingDebt = { ...FY_CONFIG.baseBorrowingBalances };
+
+        // Rolling state
+        let prevClosing = null;
+
+        // Track quarter stats for Row 99
+        // qtrStartStr -> { days, sumRow75 }
+        const quarterStats = {};
+
+        // Find initial opening balance for first valid date
+        const firstDate = validDates[0];
+        let initialOpening;
+        if (firstDate === fyStartDate) {
+            initialOpening = FY_CONFIG.baseOpeningBalance;
+        } else {
+            // Check if actualDataMap has Category 20 for firstDate
+            const mappedOpen = actualDataMap.get(`20_${firstDate}`);
+            if (mappedOpen && mappedOpen.amount !== null && mappedOpen.amount !== undefined) {
+                initialOpening = Number(mappedOpen.amount);
+            } else {
+                initialOpening = FY_CONFIG.baseOpeningBalance;
+            }
+        }
+
+        // Initialize rolling debt baselines if firstDate > fyStartDate
+        if (firstDate > fyStartDate) {
+            const prevD = getPreviousDate(firstDate);
+            for (const bId of [72, 73, 74, 76, 77, 81, 82, 85, 86, 94, 95]) {
+                const prevItem = actualDataMap.get(`${bId}_${prevD}`) || actualDataMap.get(`${bId}_${firstDate}`);
+                if (prevItem && prevItem.amount !== null && prevItem.amount !== undefined) {
+                    rollingDebt[bId] = Number(prevItem.amount);
+                }
+            }
+
+            // Also check Row 99 baseline from previous day if available
+            const prevRow99Item = actualDataMap.get(`99_${prevD}`);
+            const qtrStart = getQuarterStartDateStr(firstDate);
+            if (prevRow99Item && prevRow99Item.amount !== null && prevD >= qtrStart) {
+                const daysPriorInQtr = getDaysBetween(qtrStart, prevD) + 1;
+                const r99Val = Number(prevRow99Item.amount);
+                const priorSum = r99Val * FY_CONFIG.sbiSanctionLimit * daysPriorInQtr;
+                quarterStats[qtrStart] = { days: daysPriorInQtr, sumRow75: priorSum };
+            }
+        }
+
+        // Cell update helper
+        function updateCellDom(catId, date, val, isRatio = false) {
+            const td = document.querySelector(`td.daily-cell[data-category-id="${catId}"][data-date="${date}"]`);
+            if (td) {
+                td.textContent = amount(val, isRatio);
+                if (Number(val) < 0) {
+                    td.classList.add("negative-amount");
+                } else {
+                    td.classList.remove("negative-amount");
+                }
+            }
+        }
+
+        let totalReceiptsInRange = 0;
+        let totalPaymentsInRange = 0;
+        let latestOpeningBalance = initialOpening;
+        let latestClosingBalance = initialOpening;
+
+        for (let i = 0; i < validDates.length; i++) {
+            const d = validDates[i];
+
+            // 1. Inflow detail sum
+            let totalInflow = 0;
+            for (const cid of INFLOW_DETAIL_IDS) {
+                totalInflow += getEffectiveDetailAmount(cid, d);
+            }
+            updateCellDom(42, d, totalInflow, false);
+            totalReceiptsInRange += totalInflow;
+
+            // 2. Outflow detail sum
+            let totalOutflow = 0;
+            for (const cid of OUTFLOW_DETAIL_IDS) {
+                totalOutflow += getEffectiveDetailAmount(cid, d);
+            }
+            updateCellDom(70, d, totalOutflow, false);
+            totalPaymentsInRange += totalOutflow;
+
+            // 3. Opening Balance (Cat 20)
+            let dailyOpening;
+            if (i === 0) {
+                dailyOpening = initialOpening;
+            } else {
+                dailyOpening = prevClosing;
+            }
+            updateCellDom(20, d, dailyOpening, false);
+            latestOpeningBalance = dailyOpening;
+
+            // 4. Closing Balance (Cat 71)
+            const dailyClosing = dailyOpening + totalInflow - totalOutflow;
+            updateCellDom(71, d, dailyClosing, false);
+            prevClosing = dailyClosing;
+            latestClosingBalance = dailyClosing;
+
+            // 5. Cash Credit SBI (Cat 72)
+            const dailyCashCredit = (dailyClosing < 0) ? -dailyClosing : 0;
+            updateCellDom(72, d, dailyCashCredit, false);
+
+            // 6. Borrowings recurrence
+            // Row 73 (ST SBI): prev + Inflow(31) - Repay(56) + CC_as_WCL(32)
+            const row73 = (rollingDebt[73] || 0) + getEffectiveDetailAmount(31, d) - getEffectiveDetailAmount(56, d) + getEffectiveDetailAmount(32, d);
+            rollingDebt[73] = row73;
+            updateCellDom(73, d, row73, false);
+
+            // Row 74 (CP SBI): prev + Inflow(37) - Repay(60)
+            const row74 = (rollingDebt[74] || 0) + getEffectiveDetailAmount(37, d) - getEffectiveDetailAmount(60, d);
+            rollingDebt[74] = row74;
+            updateCellDom(74, d, row74, false);
+
+            // Row 75 (Total SBI Utilization): Row 72 + Row 73 + Row 74
+            const row75 = dailyCashCredit + row73 + row74;
+            updateCellDom(75, d, row75, false);
+
+            // Row 76 (ST Others): prev + Inflow(33) - Repay(57) - Prepay(58)
+            const row76 = (rollingDebt[76] || 0) + getEffectiveDetailAmount(33, d) - getEffectiveDetailAmount(57, d) - getEffectiveDetailAmount(58, d);
+            rollingDebt[76] = row76;
+            updateCellDom(76, d, row76, false);
+
+            // Row 77 (CP Others): prev + Inflow(36) - Repay(59)
+            const row77 = (rollingDebt[77] || 0) + getEffectiveDetailAmount(36, d) - getEffectiveDetailAmount(59, d);
+            rollingDebt[77] = row77;
+            updateCellDom(77, d, row77, false);
+
+            // Row 94 (TREPS): prev + Inflow(90) - Repay(92)
+            const row94 = (rollingDebt[94] || 0) + getEffectiveDetailAmount(90, d) - getEffectiveDetailAmount(92, d);
+            rollingDebt[94] = row94;
+            updateCellDom(94, d, row94, false);
+
+            // Row 95 (HDFC TAX CARD): prev + Inflow(91) - Repay(93)
+            const row95 = (rollingDebt[95] || 0) + getEffectiveDetailAmount(91, d) - getEffectiveDetailAmount(93, d);
+            rollingDebt[95] = row95;
+            updateCellDom(95, d, row95, false);
+
+            // Row 78 (Total Rupee Others): Row 76 + Row 77
+            const row78 = row76 + row77;
+            updateCellDom(78, d, row78, false);
+
+            // Row 79 (Total CP Limit Utilized): Row 74 + Row 77
+            const row79 = row74 + row77;
+            updateCellDom(79, d, row79, false);
+
+            // Row 80 (Total ST Rupee Borrowings): Row 75 + Row 78
+            const row80 = row75 + row78;
+            updateCellDom(80, d, row80, false);
+
+            // Row 81 (ST FC SBI): prev + Inflow(34) - Repay(61)
+            const row81 = (rollingDebt[81] || 0) + getEffectiveDetailAmount(34, d) - getEffectiveDetailAmount(61, d);
+            rollingDebt[81] = row81;
+            updateCellDom(81, d, row81, false);
+
+            // Row 82 (ST FC Others): prev + Inflow(35) - Repay(62)
+            const row82 = (rollingDebt[82] || 0) + getEffectiveDetailAmount(35, d) - getEffectiveDetailAmount(62, d);
+            rollingDebt[82] = row82;
+            updateCellDom(82, d, row82, false);
+
+            // Row 83 (Total ST FC Borrowings): Row 81 + Row 82
+            const row83 = row81 + row82;
+            updateCellDom(83, d, row83, false);
+
+            // Row 84 (Total ST Borrowings): Row 80 + Row 83
+            const row84 = row80 + row83;
+            updateCellDom(84, d, row84, false);
+
+            // Row 85 (LT Rupee): prev + Inflow(38) - Repay(53)
+            const row85 = (rollingDebt[85] || 0) + getEffectiveDetailAmount(38, d) - getEffectiveDetailAmount(53, d);
+            rollingDebt[85] = row85;
+            updateCellDom(85, d, row85, false);
+
+            // Row 86 (LT FC): prev + Inflow(39) - Repay(54)
+            const row86 = (rollingDebt[86] || 0) + getEffectiveDetailAmount(39, d) - getEffectiveDetailAmount(54, d);
+            rollingDebt[86] = row86;
+            updateCellDom(86, d, row86, false);
+
+            // Row 87 (Total LT Borrowings): Row 85 + Row 86
+            const row87 = row85 + row86;
+            updateCellDom(87, d, row87, false);
+
+            // Row 88 (Total Borrowings Gross): Row 84 + Row 87
+            const row88 = row84 + row87;
+            updateCellDom(88, d, row88, false);
+
+            // Row 89 (Borrowings to Networth)
+            const row89 = (FY_CONFIG.indAsNetWorth > 0) ? (row88 / FY_CONFIG.indAsNetWorth) : 0;
+            updateCellDom(89, d, row89, true);
+
+            // Row 98 (WCDL excl TREPS): Pending business confirmation
+            updateCellDom(98, d, null, false);
+
+            // Row 99 (SBI Quarterly Utilization Ratio)
+            const qtrStart = getQuarterStartDateStr(d);
+            if (!quarterStats[qtrStart]) {
+                quarterStats[qtrStart] = { days: 0, sumRow75: 0 };
+            }
+            quarterStats[qtrStart].days += 1;
+            quarterStats[qtrStart].sumRow75 += row75;
+
+            const qtrAvg = quarterStats[qtrStart].sumRow75 / quarterStats[qtrStart].days;
+            const row99 = (FY_CONFIG.sbiSanctionLimit > 0) ? (qtrAvg / FY_CONFIG.sbiSanctionLimit) : 0;
+            updateCellDom(99, d, row99, true);
+        }
+
+        // Also update previous date (reference date) closing balance if displayed
+        const prevRefDate = sortedDates.find(d => d < fyStartDate);
+        if (prevRefDate) {
+            updateCellDom(71, prevRefDate, FY_CONFIG.baseOpeningBalance, false);
+        }
+
+        // Update Headline KPI cards
+        const elOpen = document.getElementById("openingBalanceAct");
+        const elRcpt = document.getElementById("receiptsAmountAct");
+        const elPymt = document.getElementById("paymentsAmountAct");
+        const elCls  = document.getElementById("closingBalanceAct");
+
+        if (elOpen) elOpen.textContent = amount(initialOpening);
+        if (elRcpt) elRcpt.textContent = amount(totalReceiptsInRange);
+        if (elPymt) elPymt.textContent = amount(totalPaymentsInRange);
+        if (elCls)  elCls.textContent  = amount(latestClosingBalance);
+    }
+
+
+function startEditingCell(td) {
+    if (!canEdit || isAuditor) return;
+    if (!td || !td.classList.contains("editable-cell")) return;
+    if (td.querySelector("input")) return;
+
+    const catId = Number(td.dataset.categoryId);
+    if (!catId) return;
+
+    const catName = td.dataset.categoryName;
+    const date = td.dataset.date;
+    const valType = "Actual";
+
+    const origText = td.dataset.originalValue;
+    const currText = td.textContent.trim().replace(/,/g, "");
+    const previousValue = currText === "—" ? null : Number(currText);
+    const originalNum = origText === "" ? null : Number(origText);
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = "decimal";
+    input.className = "daily-edit-input";
+    input.value = previousValue === null ? "" : String(previousValue);
+
+    td.textContent = "";
+    td.appendChild(input);
+
+    input.focus();
+    input.select();
+
+    let completed = false;
+
+    function commitInput() {
+        if (completed) return true;
+
+        const rawVal = input.value.trim();
+        let newVal = null;
+
+        if (rawVal !== "") {
+            const parsed = Number(rawVal);
+
+            if (!Number.isFinite(parsed) || parsed < 0) {
+                input.focus();
+                input.select();
+                alert("Please enter a valid non-negative number.");
+                return false;
+            }
+
+            newVal = parsed;
+        }
+
+        completed = true;
+
+        const key = `${catId}_${date}_${valType}`;
+
+        if (newVal === originalNum) {
+            pendingChanges.delete(key);
+            td.classList.remove("dirty-cell");
+        } else {
+            pendingChanges.set(key, {
+                categoryId: catId,
+                categoryName: catName,
+                entryDate: date,
+                valueType: valType,
+                originalAmount: originalNum,
+                newAmount: newVal,
+                rowVersion: td.dataset.rowVersion || null
+            });
+
+            td.classList.add("dirty-cell");
+        }
+
+        td.textContent = amount(newVal);
+        updatePendingBadge();
+        recalculateGridState();
+
+        return true;
+    }
+
+    function cancelInput() {
+        if (completed) return;
+
+        completed = true;
+        td.textContent = amount(previousValue);
+        recalculateGridState();
+    }
+
+    function getNextEditableCell(direction) {
+        const table = td.closest(".statement-table");
+        if (!table) return null;
+
+        const currentRow = td.parentElement;
+        const currentRowIndex = currentRow.rowIndex;
+        const currentCellIndex = td.cellIndex;
+
+        const rows = Array.from(table.rows);
+        let candidates = [];
+
+        if (direction === "ArrowUp" || direction === "ArrowDown") {
+            const step = direction === "ArrowDown" ? 1 : -1;
+
+            for (
+                let rowIndex = currentRowIndex + step;
+                rowIndex >= 0 && rowIndex < rows.length;
+                rowIndex += step
+            ) {
+                const candidate = rows[rowIndex].cells[currentCellIndex];
+
+                if (candidate?.matches("td.daily-cell.editable-cell")) {
+                    candidates.push(candidate);
+                    break;
+                }
+            }
+        }
+
+        if (direction === "ArrowLeft" || direction === "ArrowRight") {
+            const step = direction === "ArrowRight" ? 1 : -1;
+
+            for (
+                let cellIndex = currentCellIndex + step;
+                cellIndex >= 0 && cellIndex < currentRow.cells.length;
+                cellIndex += step
+            ) {
+                const candidate = currentRow.cells[cellIndex];
+
+                if (candidate?.matches("td.daily-cell.editable-cell")) {
+                    candidates.push(candidate);
+                    break;
+                }
+            }
+        }
+
+        return candidates[0] || null;
+    }
+
+    function navigateToCell(direction) {
+        const nextCell = getNextEditableCell(direction);
+
+        // No next editable cell: keep the current editor active.
+            if (!nextCell) {
+                input.focus();
+                return;
+            }
+
+        if (!commitInput()) return;
+
+        input.removeEventListener("blur", handleBlur);
+        input.blur();
+
+        if (nextCell) {
+            requestAnimationFrame(() => startEditingCell(nextCell));
+        }
+    }
+
+    function handleBlur() {
+        commitInput();
+    }
+
+    input.addEventListener("blur", handleBlur);
+
+    input.addEventListener("keydown", event => {
+        const navigationKeys = [
+            "ArrowUp",
+            "ArrowDown",
+            "ArrowLeft",
+            "ArrowRight"
+        ];
+
+        if (navigationKeys.includes(event.key)) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            navigateToCell(event.key);
             return;
         }
 
-        for (const cat of categories) {
-            const row = document.createElement("tr");
-            const isTotal = isFormulaOrTotalCategory(cat);
-            if (isTotal) row.classList.add("total-row");
+        if (event.key === "Enter") {
+            event.preventDefault();
+            event.stopPropagation();
 
-            row.dataset.categoryId = cat.id;
-            row.dataset.rowType = cat.rowType;
-            row.dataset.section = section.key;
-
-            // Column 1: Sum Projected
-            const tdProj = document.createElement("td");
-            tdProj.className = "amount-cell";
-            tdProj.textContent = amount(calculateCategorySum(cat, "Projected", dates));
-            tdProj.dataset.colType = "projected-total";
-            row.appendChild(tdProj);
-
-            // Column 2: Sum Actual
-            const tdAct = document.createElement("td");
-            tdAct.className = "amount-cell";
-            tdAct.textContent = amount(calculateCategorySum(cat, "Actual", dates));
-            tdAct.dataset.colType = "actual-total";
-            row.appendChild(tdAct);
-
-            // Column 3: Category Label
-            const tdName = document.createElement("td");
-            tdName.className = "category-column";
-            tdName.textContent = cat.name;
-            row.appendChild(tdName);
-
-            // Date Columns
-            for (const date of dates) {
-                const td = document.createElement("td");
-                td.className = "amount-cell daily-cell";
-                td.dataset.date = date;
-                td.dataset.categoryId = cat.id;
-                td.dataset.categoryName = cat.name;
-
-                const originalVal = (selectedType === "Projected" ? cat.projected : cat.actual).get(date) ?? null;
-                const effectiveVal = getEffectiveAmount(cat.id, date, selectedType, originalVal);
-
-                td.dataset.originalValue = originalVal === null ? "" : String(originalVal);
-                td.textContent = amount(effectiveVal);
-
-                const pendingKey = `${cat.id}_${date}_${selectedType}`;
-                if (pendingChanges.has(pendingKey)) {
-                    td.classList.add("dirty-cell");
-                }
-
-                const rowVerMap = selectedType === "Projected" ? cat.projectedRowVer : cat.actualRowVer;
-                const rowVer = rowVerMap.get(date) ?? null;
-                if (rowVer) td.dataset.rowVersion = rowVer;
-
-                if (!isTotal && canEdit && !isAuditor) {
-                    td.classList.add("editable-cell");
-                    td.title = "Click to edit";
-                }
-
-                row.appendChild(td);
-            }
-
-            body.appendChild(row);
-        }
-    }
-
-    function calculateCategorySum(cat, valueType, dates) {
-        let sum = 0;
-        let hasVal = false;
-        const baseMap = valueType === "Projected" ? cat.projected : cat.actual;
-
-        for (const date of dates) {
-            const orig = baseMap.get(date) ?? null;
-            const val = getEffectiveAmount(cat.id, date, valueType, orig);
-            if (val !== null && val !== undefined && val !== "") {
-                const n = Number(val);
-                if (Number.isFinite(n)) { sum += n; hasVal = true; }
-            }
-        }
-        return hasVal ? sum : null;
-    }
-
-    // =========================================================
-    // LIVE RECALCULATION ENGINE
-    // =========================================================
-    function recalculateLiveGrid() {
-        const selectedType = valueTypeInput.value;
-
-        // 1. Recalculate each section's Detail row totals & Section totals (Inflow Cat 42, Outflow Cat 70)
-        for (const date of currentDates) {
-            let inflowTotal = 0;
-            let outflowTotal = 0;
-
-            document.querySelectorAll(`.statement-table tr:not(.total-row)`).forEach(tr => {
-                const catId = Number(tr.dataset.categoryId);
-                const section = tr.dataset.section;
-                const cell = tr.querySelector(`td.daily-cell[data-date="${date}"]`);
-                if (!cell) return;
-
-                const orig = cell.dataset.originalValue === "" ? null : Number(cell.dataset.originalValue);
-                const eff = getEffectiveAmount(catId, date, selectedType, orig);
-                const val = eff !== null && eff !== "" ? Number(eff) : 0;
-
-                if (section === "inflow") inflowTotal += val;
-                if (section === "outflow") outflowTotal += val;
-            });
-
-            // Update Total rows
-            const inflowTotalCell = document.querySelector(`[data-section="inflow"] tr.total-row td.daily-cell[data-date="${date}"]`);
-            if (inflowTotalCell) inflowTotalCell.textContent = amount(inflowTotal);
-
-            const outflowTotalCell = document.querySelector(`[data-section="outflow"] tr.total-row td.daily-cell[data-date="${date}"]`);
-            if (outflowTotalCell) outflowTotalCell.textContent = amount(outflowTotal);
+            navigateToCell("ArrowDown");
+            return;
         }
 
-        // 2. Recalculate vertical row totals (Projected and Actual sums)
-        document.querySelectorAll(`.statement-table tbody tr`).forEach(tr => {
-            const isTotal = tr.classList.contains("total-row");
-            const catId = tr.dataset.categoryId;
-            if (!catId) return;
+        if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
 
-            let rowSum = 0;
-            let hasVal = false;
-            tr.querySelectorAll(`td.daily-cell`).forEach(c => {
-                const txt = c.textContent.trim().replace(/,/g, "");
-                if (txt !== "—" && txt !== "") {
-                    const n = Number(txt);
-                    if (Number.isFinite(n)) { rowSum += n; hasVal = true; }
-                }
-            });
+            cancelInput();
 
-            const totalCell = selectedType === "Actual"
-                ? tr.querySelector(`td[data-col-type="actual-total"]`)
-                : tr.querySelector(`td[data-col-type="projected-total"]`);
-
-            if (totalCell) {
-                totalCell.textContent = hasVal ? amount(rowSum) : "—";
-            }
-        });
-
-        // 3. Recalculate Summary Cards (Opening, Receipts, Payments, Closing)
-        recalculateSummaryCards();
-    }
-
-    function recalculateSummaryCards() {
-        if (!currentSummaryBase) return;
-
-        const toDate = toInput.value;
-        const selectedType = valueTypeInput.value;
-
-        // Base values from server summary
-        let opening = Number(field(currentSummaryBase, "openingBalance") ?? 0);
-        let receipts = 0;
-        let payments = 0;
-
-        for (const date of currentDates) {
-            if (date > toDate) continue;
-
-            const inflowCell = document.querySelector(`[data-section="inflow"] tr.total-row td.daily-cell[data-date="${date}"]`);
-            if (inflowCell) {
-                const v = inflowCell.textContent.trim().replace(/,/g, "");
-                if (v !== "—" && v !== "") receipts += Number(v);
-            }
-
-            const outflowCell = document.querySelector(`[data-section="outflow"] tr.total-row td.daily-cell[data-date="${date}"]`);
-            if (outflowCell) {
-                const v = outflowCell.textContent.trim().replace(/,/g, "");
-                if (v !== "—" && v !== "") payments += Number(v);
-            }
+            input.removeEventListener("blur", handleBlur);
+            input.blur();
         }
 
-        const closing = opening + receipts - payments;
+        if (event.key === "Tab") {
+            event.preventDefault();
+            event.stopPropagation();
 
-        document.getElementById("openingBalance").textContent = amount(opening);
-        document.getElementById("receiptsAmount").textContent = amount(receipts);
-        document.getElementById("paymentsAmount").textContent = amount(payments);
-        document.getElementById("closingBalance").textContent = amount(closing);
-    }
-
-    // =========================================================
-    // EDITING CELLS
-    // =========================================================
-    function startEditingCell(td) {
-        if (!canEdit || isAuditor) return;
-        if (td.querySelector("input")) return;
-
-        const catId    = Number(td.dataset.categoryId);
-        const catName  = td.dataset.categoryName;
-        const date     = td.dataset.date;
-        const origText = td.dataset.originalValue;
-        const currText = td.textContent.trim().replace(/,/g, "");
-        const curVal   = currText === "—" ? "" : currText;
-
-        // Confirmation dialog if editing an existing non-zero value on a past or historical date
-        if (origText && Number(origText) !== 0) {
-            const confirmed = window.confirm(
-                `Confirm edit: Do you wish to modify the existing financial entry for "${catName}" on ${date} (Current: ${origText} cr)?`
-            );
-            if (!confirmed) return;
+            navigateToCell(event.shiftKey ? "ArrowLeft" : "ArrowRight");
         }
+    });
+}
 
-        const input = document.createElement("input");
-        input.type = "text";
-        input.inputMode = "decimal";
-        input.className = "daily-edit-input";
-        input.value = curVal;
-
-        td.textContent = "";
-        td.appendChild(input);
-        input.focus();
-        input.select();
-
-        function commitInput() {
-            const rawVal = input.value.trim();
-            let newVal = null;
-
-            if (rawVal !== "") {
-                const parsed = Number(rawVal);
-                if (isNaN(parsed) || parsed < 0) {
-                    alert("Please enter a valid non-negative number.");
-                    input.focus();
-                    return;
-                }
-                newVal = parsed;
-            }
-
-            const selectedType = valueTypeInput.value;
-            const key = `${catId}_${date}_${selectedType}`;
-            const origNum = origText === "" ? null : Number(origText);
-
-            if (newVal === origNum || (newVal === null && origNum === null)) {
-                pendingChanges.delete(key);
-                td.classList.remove("dirty-cell");
-            } else {
-                pendingChanges.set(key, {
-                    categoryId: catId,
-                    categoryName: catName,
-                    entryDate: date,
-                    valueType: selectedType,
-                    originalAmount: origNum,
-                    newAmount: newVal,
-                    rowVersion: td.dataset.rowVersion || null
-                });
-                td.classList.add("dirty-cell");
-            }
-
-            td.textContent = amount(newVal);
-            updatePendingBadge();
-            recalculateLiveGrid();
-        }
-
-        input.addEventListener("blur", commitInput);
-        input.addEventListener("keydown", e => {
-            if (e.key === "Enter") {
-                e.preventDefault();
-                input.blur();
-            } else if (e.key === "Escape") {
-                td.textContent = amount(curVal === "" ? null : Number(curVal));
-            }
-        });
-    }
 
     function updatePendingBadge() {
         const count = pendingChanges.size;
@@ -1579,8 +3278,64 @@
     });
 
     // =========================================================
-    // SAVE WORKSPACE BATCH
+    // SAVE WORKSPACE BATCH (ACTUAL EDITS)
     // =========================================================
+
+    function showSaveModalError(msg) {
+        if (!saveModalError || !saveModalErrorText) return;
+        saveModalErrorText.textContent = msg || "An unexpected error occurred during save.";
+        saveModalError.style.display = "flex";
+    }
+
+    function clearSaveModalError() {
+        if (!saveModalError) return;
+        saveModalError.style.display = "none";
+        if (saveModalErrorText) saveModalErrorText.textContent = "";
+    }
+
+    // Helper: open save modal cleanly (no duplicates, body scroll locked)
+    function openSaveModal() {
+    if (!saveModal) return;
+
+    clearSaveModalError();
+
+    if (confirmSaveBtn) {
+        confirmSaveBtn.disabled = false;
+        confirmSaveBtn.innerHTML = `<i class="fa-solid fa-check"></i> Confirm &amp; Save`;
+    }
+
+    if (saveModal.classList.contains("active")) return;
+
+    document.body.style.overflow = "hidden";
+    saveModal.classList.add("active");
+}
+
+    // Helper: close save modal and restore scroll
+    function closeSaveModal() {
+        clearSaveModalError();
+        if (confirmSaveBtn) {
+            confirmSaveBtn.disabled = false;
+            confirmSaveBtn.innerHTML = `<i class="fa-solid fa-check"></i> Confirm &amp; Save`;
+        }
+        saveModal.classList.remove("active");
+        document.body.style.overflow = "";
+    }
+
+    // Clear error on typing in remark
+    if (saveRemarkInput) {
+        saveRemarkInput.addEventListener("input", clearSaveModalError);
+    }
+
+    // Close on backdrop click (but not on the card itself)
+    saveModal.addEventListener("click", e => {
+        if (e.target === saveModal) closeSaveModal();
+    });
+
+    // Escape key closes
+    document.addEventListener("keydown", e => {
+        if (e.key === "Escape" && saveModal.classList.contains("active")) closeSaveModal();
+    });
+
     if (saveButton) {
         saveButton.addEventListener("click", () => {
             if (pendingChanges.size === 0) return;
@@ -1590,45 +3345,63 @@
 
             for (const item of pendingChanges.values()) {
                 const div = document.createElement("div");
-                div.className = "batch-preview-item";
+                div.className = "batch-item";
                 div.innerHTML = `
-                    <div><strong>${item.categoryName}</strong> (${item.entryDate}) [${item.valueType}]</div>
-                    <div>${amount(item.originalAmount)} &rarr; <strong style="color:#059669;">${amount(item.newAmount)}</strong></div>
+                    <span class="batch-item-label">
+                        <strong>${item.categoryName}</strong> &mdash; ${item.entryDate}
+                    </span>
+                    <span class="batch-item-change">${amount(item.originalAmount)} &rarr; ${amount(item.newAmount)}</span>
                 `;
                 batchPreviewList.appendChild(div);
             }
 
-            savePrNumberInput.value = "";
+            // Populate the PR pill from the page (data attribute set by Razor)
+            const prFromPage = pageContainer.dataset.userPr || "";
+            if (saveModalPrDisplay) {
+                saveModalPrDisplay.textContent = prFromPage ? `Saving as: ${prFromPage}` : "Authenticated user";
+            }
             saveRemarkInput.value = "";
-            saveModal.classList.add("active");
+            openSaveModal();
         });
     }
 
-    if (cancelSaveBtn) cancelSaveBtn.addEventListener("click", () => saveModal.classList.remove("active"));
-    if (closeSaveModalBtn) closeSaveModalBtn.addEventListener("click", () => saveModal.classList.remove("active"));
+function showSaveSuccess(rowsModified) {
+    if (!saveSuccessOverlay || !successRowsCount) return;
+
+    const count = Number(rowsModified);
+
+    successRowsCount.textContent = String(
+        Number.isSafeInteger(count) && count >= 0 ? count : 0
+    );
+
+    saveSuccessOverlay.setAttribute("aria-hidden", "false");
+    saveSuccessOverlay.classList.add("active");
+
+    document.body.style.overflow = "hidden";
+
+    window.setTimeout(() => {
+        saveSuccessOverlay.classList.remove("active");
+        saveSuccessOverlay.setAttribute("aria-hidden", "true");
+        document.body.style.overflow = "";
+    }, 2400);
+}
+
+    if (cancelSaveBtn) cancelSaveBtn.addEventListener("click", closeSaveModal);
+    if (closeSaveModalBtn) closeSaveModalBtn.addEventListener("click", closeSaveModal);
 
     if (confirmSaveBtn) {
         confirmSaveBtn.addEventListener("click", async () => {
-            const pr = savePrNumberInput.value.trim();
-            const remark = saveRemarkInput.value.trim();
+            clearSaveModalError();
 
-            if (!pr) {
-                alert("PR Number is mandatory.");
-                savePrNumberInput.focus();
-                return;
-            }
-            if (!remark) {
-                alert("Remark is mandatory.");
-                saveRemarkInput.focus();
-                return;
-            }
+            // PR Number is ALWAYS resolved server-side from claims — not sent from browser.
+            const remark = saveRemarkInput.value.trim(); // optional
 
             confirmSaveBtn.disabled = true;
-            confirmSaveBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Persisting...`;
+            confirmSaveBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Saving…`;
 
             const payload = {
                 financialYearId: financialYearId,
-                prNumber: pr,
+                // prNumber is intentionally omitted — server reads from authenticated session
                 remark: remark,
                 cells: Array.from(pendingChanges.values()).map(c => ({
                     categoryId: c.categoryId,
@@ -1646,31 +3419,68 @@
                     body: JSON.stringify(payload)
                 });
 
-                const result = await response.json();
+                let result = null;
+                try {
+                    result = await response.json();
+                } catch {
+                    result = { error: response.statusText || `HTTP ${response.status}` };
+                }
 
                 if (!response.ok) {
+                    let errMsg = result?.error || result?.message || `Save failed (${response.status})`;
                     if (response.status === 409) {
-                        alert(`Concurrency conflict: ${result.error}\n\nPlease reload statement to inspect the latest values.`);
-                    } else {
-                        alert(`Save failed: ${result.error || response.statusText}`);
+                        errMsg = `Concurrency conflict: ${result?.error || "Records were updated by another user. Please reload the statement."}`;
+                    } else if (result?.details) {
+                        // Extract ModelState errors if present
+                        const msgs = [];
+                        for (const k in result.details) {
+                            const errs = result.details[k]?.errors;
+                            if (Array.isArray(errs)) {
+                                for (const e of errs) {
+                                    if (e?.errorMessage) msgs.push(e.errorMessage);
+                                }
+                            }
+                        }
+                        if (msgs.length > 0) errMsg = msgs.join(" ");
                     }
+
+                    // Display error directly INSIDE the modal (no browser alert)
+                    showSaveModalError(errMsg);
+
+                    // Restore button immediately
+                    confirmSaveBtn.disabled = false;
+                    confirmSaveBtn.innerHTML = `<i class="fa-solid fa-check"></i> Confirm &amp; Save`;
                     return;
                 }
 
-                saveModal.classList.remove("active");
+                closeSaveModal();
+
+                const committedRows = result?.rowsModified ?? payload.cells.length;
+
                 pendingChanges.clear();
                 updatePendingBadge();
-                setStatus(`Saved batch successfully (${result.rowsModified} changes committed under PR: ${pr}).`, "success");
 
-                // Reload authoritative statement from SQL Server
+                showSaveSuccess(
+                    Number.isFinite(committedRows) && committedRows >= 0
+                        ? committedRows
+                        : payload.cells.length
+                );
+
+                setStatus(
+                    `Batch saved — ${payload.cells.length} change(s) committed.`,
+                    "success"
+                );
+
+                // Authoritative reload from SQL Server
                 await loadStatement();
 
             } catch (err) {
                 console.error(err);
-                alert(`Network error saving batch: ${err.message}`);
+                // Display error directly INSIDE the modal (no browser alert)
+                showSaveModalError(`Network error: ${err.message}`);
             } finally {
                 confirmSaveBtn.disabled = false;
-                confirmSaveBtn.innerHTML = `<i class="fa-solid fa-check"></i> Confirm &amp; Save Batch`;
+                confirmSaveBtn.innerHTML = `<i class="fa-solid fa-check"></i> Confirm &amp; Save`;
             }
         });
     }
@@ -1756,7 +3566,7 @@
                 <td><strong>${item.prNumber}</strong></td>
                 <td>${item.categoryName}</td>
                 <td>${dateStr}</td>
-                <td><span class="section-badge">${item.valueType}</span></td>
+                <td><span class="val-tag ${item.valueType === 'Actual' ? 'val-tag-act' : 'val-tag-proj'}">${item.valueType}</span></td>
                 <td class="num">${amount(item.oldAmount)}</td>
                 <td class="num" style="color:#059669;font-weight:700;">${amount(item.newAmount)}</td>
                 <td><small>${item.modifiedByEmail || item.modifiedByUserId}</small></td>
@@ -1798,38 +3608,108 @@
         setStatus("Fetching statement from SQL Server…", "info");
 
         try {
-            const summaryParameters = new URLSearchParams({
+            // Dynamic previous-day reference calculation
+            const prevDate = getPreviousDate(from);
+            const queryFrom = (prevDate < fyStartDate) ? fyStartDate : prevDate;
+
+            const gridParams = new URLSearchParams({
                 financialYearId: String(financialYearId),
-                asOfDate:        to,
-                valueType:       valueTypeInput.value
+                fromDate:        queryFrom,
+                toDate:          to
             });
 
-            const gridParams = (type) => new URLSearchParams({
+            const summaryParams = new URLSearchParams({
                 financialYearId: String(financialYearId),
-                fromDate:        from,
-                toDate:          to,
-                valueType:       type
+                asOfDate:        to
             });
 
-            const [actRows, projRows, summary] = await Promise.all([
-                getJson(`/api/cashflow/statement-grid?${gridParams("Actual")}`),
-                getJson(`/api/cashflow/statement-grid?${gridParams("Projected")}`),
-                getJson(`/api/cashflow/summary?${summaryParameters}`)
+            // Fetch statement grid, summary, projected amounts, and categories concurrently
+            const [gridRows, summaryData, projAmounts, categoryList] = await Promise.all([
+                getJson(`/api/cashflow/statement-grid?${gridParams}`),
+                getJson(`/api/cashflow/summary?${summaryParams}`).catch(() => null),
+                getJson(`/api/cashflow/projected-amounts?financialYearId=${financialYearId}`).catch(() => []),
+                getJson(`/api/cashflow/categories`).catch(() => [])
             ]);
 
-            currentActualRows    = actRows;
-            currentProjectedRows = projRows;
-            currentDates         = datesBetween(from, to);
-            currentSummaryBase   = Array.isArray(summary) ? summary[0] : summary;
+            // Build data lookup for daily Actual amounts and Serial Numbers
+            actualDataMap.clear();
+            categorySerialNumberMap.clear();
 
-            for (const section of statementSections) {
-                renderSection(section, actRows, projRows, currentDates);
+            // Populate Serial Numbers from /api/cashflow/categories metadata
+            if (Array.isArray(categoryList)) {
+                for (const cat of categoryList) {
+                    const cid = field(cat, "categoryId");
+                    const sno = field(cat, "serialNumber");
+                    if (cid && sno !== null && sno !== undefined) {
+                        categorySerialNumberMap.set(Number(cid), Number(sno));
+                    }
+                }
             }
 
-            recalculateLiveGrid();
-            updatePendingBadge();
+            for (const row of gridRows) {
+                const cid     = field(row, "categoryId");
+                const ed      = String(field(row, "entryDate") ?? "").slice(0, 10);
+                const vt      = String(field(row, "valueType") ?? "Actual");
+                const val     = field(row, "amount");
+                const rowVer  = field(row, "rowVersion");
+                const sno     = field(row, "serialNumber");
 
-            setStatus(`Loaded ${from} → ${to} (${valueTypeInput.value}).`, "success");
+                if (cid && sno !== null && sno !== undefined) {
+                    categorySerialNumberMap.set(Number(cid), Number(sno));
+                }
+
+                if (cid && ed && vt === "Actual") {
+                    actualDataMap.set(`${cid}_${ed}`, {
+                        amount: val,
+                        rowVersion: rowVer
+                    });
+                }
+            }
+
+            // Build annual projected map from database projected amounts
+            projectedAnnualMap.clear();
+            if (Array.isArray(projAmounts)) {
+                for (const item of projAmounts) {
+                    const cid = field(item, "categoryId");
+                    const amt = field(item, "amount");
+                    if (cid && amt !== null && amt !== undefined) {
+                        projectedAnnualMap.set(Number(cid), Number(amt));
+                    }
+                }
+            }
+
+            // Displayed dates: previous-day reference followed by selected date range
+            const rangeDates = datesBetween(from, to);
+            currentDates = [prevDate, ...rangeDates.filter(d => d !== prevDate)];
+
+            // Render all three statement sections
+            for (const section of statementSections) {
+                renderSection(section, currentDates);
+            }
+
+            // Client-side reactive recalculation across rendered dates
+            recalculateGridState();
+
+            // Update Summary Headline Cards
+            if (summaryData) {
+                const actSummary  = summaryData.Actual  || summaryData;
+                const projSummary = summaryData.Projected || summaryData;
+
+                const setDualVal = (actId, projId, actVal, projVal) => {
+                    const elAct  = document.getElementById(actId);
+                    const elProj = document.getElementById(projId);
+                    if (elAct)  elAct.textContent  = amount(actVal);
+                    if (elProj) elProj.textContent = amount(projVal);
+                };
+
+                setDualVal("openingBalanceAct", "openingBalanceProj", field(actSummary, "openingBalance"), field(projSummary, "openingBalance"));
+                setDualVal("receiptsAmountAct", "receiptsAmountProj", field(actSummary, "receipts"), field(projSummary, "receipts"));
+                setDualVal("paymentsAmountAct", "paymentsAmountProj", field(actSummary, "payments"), field(projSummary, "payments"));
+                setDualVal("closingBalanceAct", "closingBalanceProj", field(actSummary, "closingBalance"), field(projSummary, "closingBalance"));
+            }
+
+            updatePendingBadge();
+            setStatus(`Loaded reference date ${prevDate} and statement dates ${from} → ${to}.`, "success");
         } catch (error) {
             console.error(error);
             setStatus(`Unable to load data: ${error.message}`, "error");
@@ -1839,8 +3719,139 @@
     }
 
     // =========================================================
-    // INITIALIZATION
+    // UNIFIED PRINT FUNCTIONALITY
     // =========================================================
+    function formatDisplayDate(dateStr) {
+        if (!dateStr) return "—";
+        const parts = String(dateStr).split("-");
+        if (parts.length === 3) {
+            const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            if (!isNaN(d.getTime())) {
+                const day = String(d.getDate()).padStart(2, "0");
+                const month = d.toLocaleDateString("en-GB", { month: "short" });
+                const year = d.getFullYear();
+                return `${day} ${month} ${year}`;
+            }
+        }
+        return dateStr;
+    }
+
+    function openPrintDropdown() {
+        if (!printDropdownWrap || !printMenuBtn) return;
+        printDropdownWrap.classList.add("open");
+        const filterCard = printDropdownWrap.closest(".filter-card");
+        if (filterCard) filterCard.classList.add("has-open-dropdown");
+        printMenuBtn.setAttribute("aria-expanded", "true");
+    }
+
+    function closePrintDropdown() {
+        if (!printDropdownWrap || !printMenuBtn) return;
+        printDropdownWrap.classList.remove("open");
+        const filterCard = printDropdownWrap.closest(".filter-card");
+        if (filterCard) filterCard.classList.remove("has-open-dropdown");
+        printMenuBtn.setAttribute("aria-expanded", "false");
+    }
+
+    function togglePrintDropdown() {
+        if (!printDropdownWrap) return;
+        if (printDropdownWrap.classList.contains("open")) {
+            closePrintDropdown();
+        } else {
+            openPrintDropdown();
+        }
+    }
+
+    function printCashFlowReport(reportType) {
+        const mode = String(reportType || "all").toLowerCase().trim();
+        const validModes = ["inflow", "outflow", "borrowing", "all"];
+        const selectedMode = validModes.includes(mode) ? mode : "all";
+
+        // Update Print Header Metadata
+        const reportTitles = {
+            inflow:    { title: "Cash Inflow Statement", tag: "Cash Inflow (Receipts)" },
+            outflow:   { title: "Cash Outflow Statement", tag: "Cash Outflow (Payments)" },
+            borrowing: { title: "Borrowings Statement", tag: "Borrowings (Finance)" },
+            all:       { title: "Cash Flow Statement", tag: "All Reports (Inflow • Outflow • Borrowings)" }
+        };
+
+        const config = reportTitles[selectedMode] || reportTitles.all;
+
+        if (printReportTitle) {
+            printReportTitle.textContent = config.title;
+        }
+        if (printSectionTag) {
+            printSectionTag.textContent = config.tag;
+        }
+
+        if (printDateRange) {
+            const fromDisplay = formatDisplayDate(fromInput?.value);
+            const toDisplay   = formatDisplayDate(toInput?.value);
+            printDateRange.textContent = `${fromDisplay} to ${toDisplay}`;
+        }
+
+        if (printTimestamp) {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+            const timeStr = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+            printTimestamp.textContent = `${dateStr} ${timeStr} IST`;
+        }
+
+        // Apply print section attribute to body for CSS print isolation
+        document.body.dataset.printSection = selectedMode;
+
+        // Close dropdown
+        closePrintDropdown();
+
+        // Register one-time cleanup listener after print completes or is cancelled
+        const cleanupPrint = () => {
+            delete document.body.dataset.printSection;
+            window.removeEventListener("afterprint", cleanupPrint);
+        };
+        window.addEventListener("afterprint", cleanupPrint);
+        setTimeout(cleanupPrint, 3000); // Safety timeout fallback
+
+        // Trigger native browser print dialog
+        requestAnimationFrame(() => {
+            window.print();
+        });
+    }
+
+    // Expose globally for console or external callers
+    window.printCashFlowReport = printCashFlowReport;
+
+    // =========================================================
+    // INITIALIZATION & EVENT LISTENERS
+    // =========================================================
+    if (printMenuBtn) {
+        printMenuBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            togglePrintDropdown();
+        });
+    }
+
+    document.addEventListener("click", (e) => {
+        if (printDropdownWrap && !printDropdownWrap.contains(e.target)) {
+            closePrintDropdown();
+        }
+    });
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && printDropdownWrap?.classList.contains("open")) {
+            closePrintDropdown();
+            printMenuBtn?.focus();
+        }
+    });
+
+    const printOptionBtns = document.querySelectorAll(".print-dropdown-item[data-print-type]");
+    printOptionBtns.forEach(btn => {
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const type = btn.getAttribute("data-print-type");
+            printCashFlowReport(type);
+        });
+    });
+
     loadButton.addEventListener("click", () => {
         if (pendingChanges.size > 0) {
             if (!window.confirm("You have unsaved edits. Reloading will discard pending edits. Proceed?")) {
@@ -1848,10 +3859,6 @@
             }
             pendingChanges.clear();
         }
-        loadStatement();
-    });
-
-    valueTypeInput.addEventListener("change", () => {
         loadStatement();
     });
 

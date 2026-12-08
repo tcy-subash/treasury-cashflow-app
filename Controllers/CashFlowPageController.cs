@@ -1,13 +1,13 @@
-
+using DotNetMvcTest.Filters;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DotNetMvcTest.Controllers
 {
-    [Authorize(Roles = "Administrator,TreasuryManager,TreasuryExecutive,Auditor")]
+    [Authorize(Roles = "SuperAdministrator,Administrator,TreasuryManager,TreasuryExecutive,Auditor")]
+    [RequireModule("Cash Flow")]
     public class CashFlowPageController : Controller
     {
-        // king
         public IActionResult Index()
         {
             return View("/Views/CashFlowPage/Index.cshtml");

@@ -1,115 +1,264 @@
-@using Microsoft.AspNetCore.Identity
-@model IList<IdentityUser>
-
+@model IList<DotNetMvcTest.Models.EmployeeListItemViewModel>
 @{
-    ViewData["Title"] = "User Management";
-    var userRoles = (Dictionary<string, IList<string>>)ViewBag.UserRoles;
-    var allRoles  = (List<string?>)ViewBag.AllRoles;
+    ViewData["Title"] = "User & Permission Management";
+    var superAdminPr = ViewBag.SuperAdminPr as string ?? "PR1001";
+    var allModules = new[] { "Dashboard", "Cash Flow", "Other Treasury modules", "User Management", "Audit History" };
+    var allRoles = new[] { "SuperAdministrator", "Administrator", "TreasuryManager", "TreasuryExecutive", "Auditor" };
 }
 
 <div class="um-wrap">
     <div class="um-header">
         <div>
-            <h1 class="um-title">User Management</h1>
+            <h1 class="um-title">User &amp; Permission Management</h1>
             <p class="um-subtitle">
-                <i class="fa-solid fa-shield-halved" style="color:#fbbf24;"></i>
-                Administrator access only &mdash; <strong>@Model.Count</strong> registered users
+                <i class="fa-solid fa-id-badge" style="color:#0284c7;"></i>
+                Company-style PR Number accounts &mdash; <strong>@Model.Count</strong> employees registered
+                &bull; Configured SuperAdmin: <code class="super-badge">@superAdminPr</code>
             </p>
         </div>
-        <div class="um-badge">
-            <i class="fa-solid fa-users-gear"></i> Admin Console
+        <div class="um-actions-top">
+            <span class="um-badge">
+                <i class="fa-solid fa-shield-halved"></i> Role &amp; Module Access Control
+            </span>
         </div>
     </div>
 
-    @if (!Model.Any())
+    @if (TempData["SuccessMessage"] != null)
     {
-        <p style="color:#64748b;font-size:.9rem;">No users found.</p>
+        <div class="alert-banner success">
+            <i class="fa-solid fa-circle-check"></i>
+            <span>@TempData["SuccessMessage"]</span>
+        </div>
     }
-    else
+
+    @if (TempData["ErrorMessage"] != null)
     {
+        <div class="alert-banner danger">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span>@TempData["ErrorMessage"]</span>
+        </div>
+    }
+
+    <!-- Search & Filter Bar -->
+    <div class="um-toolbar">
+        <form method="get" asp-action="Index" class="um-search-form">
+            <div class="search-input-wrap">
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                <input type="text" name="search" value="@ViewBag.SearchTerm"
+                       placeholder="Search by PR Number, SAP No, Org Code, or Role..."
+                       class="um-search-input" />
+                @if (!string.IsNullOrWhiteSpace(ViewBag.SearchTerm as string))
+                {
+                    <a asp-action="Index" class="clear-search" title="Clear filter">
+                        <i class="fa-solid fa-xmark"></i>
+                    </a>
+                }
+            </div>
+            <button type="submit" class="btn-search">
+                <i class="fa-solid fa-filter"></i> Filter
+            </button>
+        </form>
+    </div>
+
+    <!-- Employee Table -->
+    <div class="um-table-card">
         <div class="um-table-wrap">
-            <table class="um-table" role="table" aria-label="User list">
+            <table class="um-table" role="table" aria-label="Employees in Passtable">
                 <thead>
                     <tr>
-                        <th>Email</th>
-                        <th>Roles</th>
-                        <th>Email Confirmed</th>
-                        <th>Lockout</th>
+                        <th>PR Number</th>
+                        <th>SAP Number</th>
+                        <th>Organisation</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Assigned Modules</th>
+                        <th style="text-align:right;">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var user in Model)
+                    @if (!Model.Any())
                     {
-                        var roles = userRoles.TryGetValue(user.Id, out var r) ? r : new List<string>();
                         <tr>
-                            <td>
-                                <span class="user-email">@user.Email</span>
-                                <span class="user-id">@user.Id[..8]…</span>
-                            </td>
-                            <td>
-                                @if (roles.Any())
-                                {
-                                    foreach (var role in roles)
-                                    {
-                                        <span class="role-pill @role.ToLower()">@role</span>
-                                    }
-                                }
-                                else
-                                {
-                                    <span style="color:#475569;font-size:.78rem;">No roles</span>
-                                }
-                            </td>
-                            <td>
-                                @if (user.EmailConfirmed)
-                                {
-                                    <span class="badge-yes"><i class="fa-solid fa-check"></i> Yes</span>
-                                }
-                                else
-                                {
-                                    <span class="badge-no"><i class="fa-solid fa-xmark"></i> No</span>
-                                }
-                            </td>
-                            <td>
-                                @if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTimeOffset.UtcNow)
-                                {
-                                    <span class="badge-no">
-                                        <i class="fa-solid fa-lock"></i>
-                                        Until @user.LockoutEnd.Value.LocalDateTime.ToString("dd MMM HH:mm")
-                                    </span>
-                                }
-                                else
-                                {
-                                    <span class="badge-yes"><i class="fa-solid fa-lock-open"></i> Active</span>
-                                }
+                            <td colspan="7" style="text-align:center;padding:2rem;color:#64748b;">
+                                <i class="fa-solid fa-user-slash" style="font-size:1.5rem;display:block;margin-bottom:.5rem;"></i>
+                                No employees found matching criteria.
                             </td>
                         </tr>
+                    }
+                    else
+                    {
+                        @foreach (var emp in Model)
+                        {
+                            var isThisSuperAdmin = emp.IsSuperAdmin || emp.Role == "SuperAdministrator";
+                            <tr>
+                                <td>
+                                    <div class="pr-cell">
+                                        <i class="fa-solid fa-id-card-clip id-icon"></i>
+                                        <span class="pr-name">@emp.PrNumber</span>
+                                        @if (!string.IsNullOrWhiteSpace(emp.Name))
+                                        {
+                                            <span style="font-size: .8rem; color: #94a3b8; font-weight: 500;">(@emp.Name@(!string.IsNullOrWhiteSpace(emp.PositionCode) ? $" · {emp.PositionCode}" : ""))</span>
+                                        }
+                                        @if (isThisSuperAdmin)
+                                        {
+                                            <span class="super-tag" title="Super Administrator (Full System Access)">SUPER</span>
+                                        }
+                                    </div>
+                                    <span class="emp-date">Rec Date: @(emp.Date?.ToString("dd-MM-yyyy") ?? "—")</span>
+                                </td>
+                                <td>
+                                    <span class="sap-text">@(emp.SapNumber ?? "—")</span>
+                                </td>
+                                <td>
+                                    <span class="org-text">@(emp.OrganisationCode ?? "—")</span>
+                                </td>
+                                <td>
+                                    <span class="role-pill @emp.Role.ToLower()">@emp.Role</span>
+                                </td>
+                                <td>
+                                    @if (emp.IsActive)
+                                    {
+                                        <span class="status-pill active"><i class="fa-solid fa-circle-check"></i> Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="status-pill inactive"><i class="fa-solid fa-circle-xmark"></i> Deactivated</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="modules-cell">
+                                        @if (isThisSuperAdmin)
+                                        {
+                                            <span class="module-chip all"><i class="fa-solid fa-infinity"></i> All Modules (Unrestricted)</span>
+                                        }
+                                        else if (emp.ModulePermissions.Any())
+                                        {
+                                            @foreach (var mod in emp.ModulePermissions)
+                                            {
+                                                <span class="module-chip">@mod</span>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span style="color:#64748b;font-size:.75rem;">None</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td style="text-align:right;">
+                                    <div class="btn-group-actions">
+                                        <button type="button" class="btn-action edit"
+                                                onclick="openEditModal('@emp.PrNumber')"
+                                                title="Edit Role &amp; Module Permissions">
+                                            <i class="fa-solid fa-user-pen"></i> Edit
+                                        </button>
+                                        @if (!isThisSuperAdmin)
+                                        {
+                                            <form method="post" asp-action="ToggleActive" style="display:inline;"
+                                                  onsubmit="return confirm('Are you sure you want to @(emp.IsActive ? "deactivate" : "activate") employee @emp.PrNumber?');">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="prno" value="@emp.PrNumber" />
+                                                <button type="submit" class="btn-action @(emp.IsActive ? "deactivate" : "activate")"
+                                                        title="@(emp.IsActive ? "Deactivate Account" : "Activate Account")">
+                                                    <i class="fa-solid @(emp.IsActive ? "fa-user-slash" : "fa-user-check")"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
                     }
                 </tbody>
             </table>
         </div>
-    }
+    </div>
 
-    <div class="um-roles-section">
-        <h2 class="um-section-title">Defined Roles</h2>
-        <div class="roles-grid">
-            @foreach (var roleName in allRoles.Where(r => r != null))
-            {
-                <div class="role-card @roleName!.ToLower()">
-                    <i class="fa-solid @(
-                        roleName == "Administrator"     ? "fa-crown" :
-                        roleName == "TreasuryManager"   ? "fa-chart-pie" :
-                        roleName == "TreasuryExecutive" ? "fa-pen-to-square" :
-                        "fa-glasses")"></i>
-                    <span>@roleName</span>
-                </div>
-            }
+    <!-- Security & Role Architecture Reference -->
+    <div class="um-info-cards">
+        <div class="info-card">
+            <h3><i class="fa-solid fa-user-shield"></i> Supported Roles &amp; Capabilities</h3>
+            <ul class="role-list-info">
+                <li><strong>SuperAdministrator:</strong> Unrestricted access to all modules, financial data, and permission control.</li>
+                <li><strong>Administrator:</strong> System management, user permissions, all financial modules, audit history.</li>
+                <li><strong>TreasuryManager:</strong> Cash flow planning &amp; batch saves, borrowings, investments, audit history.</li>
+                <li><strong>TreasuryExecutive:</strong> Daily cash flow data entry &amp; batch save, standard treasury modules.</li>
+                <li><strong>Auditor:</strong> Read-only access to cash flow statements, full access to audit history, no edit permissions.</li>
+            </ul>
         </div>
-        <p class="um-note">
-            <i class="fa-solid fa-circle-info"></i>
-            Full user creation and role-assignment UI will be added in a future task.
-            Currently use the IdentitySeeder (<code>AdminSeed:Email</code> / <code>AdminSeed:Password</code>) or
-            direct database operations to add users.
-        </p>
+        <div class="info-card">
+            <h3><i class="fa-solid fa-layer-group"></i> Module Permission Keys</h3>
+            <div class="modules-grid-info">
+                <span class="m-chip">Dashboard</span>
+                <span class="m-chip">Cash Flow</span>
+                <span class="m-chip">Other Treasury modules</span>
+                <span class="m-chip">User Management</span>
+                <span class="m-chip">Audit History</span>
+            </div>
+            <p class="small-muted" style="margin-top:.75rem;">
+                Authorization is enforced on both UI navigation items and backend controller endpoints.
+            </p>
+        </div>
+    </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- MODAL: EDIT EMPLOYEE & PERMISSIONS -->
+<!-- ======================================================== -->
+<div class="modal-backdrop-custom" id="editModalBackdrop" style="display:none;">
+    <div class="modal-box-glass">
+        <div class="modal-header-glass">
+            <h2><i class="fa-solid fa-user-gear"></i> Edit Employee &amp; Permissions</h2>
+            <button type="button" class="btn-close-modal" onclick="closeEditModal()">&times;</button>
+        </div>
+        <form method="post" asp-action="UpdateEmployee" id="editEmployeeForm">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="PrNumber" id="editPrNumber" />
+
+            <div class="form-field-group">
+                <label class="field-label">Employee PR Number</label>
+                <div class="readonly-badge" id="displayPrNumber">PR0000</div>
+            </div>
+
+            <div class="modal-grid-2">
+                <div class="form-field-group">
+                    <label class="field-label" for="editRole">Assigned Role</label>
+                    <select name="Role" id="editRole" class="glass-select">
+                        @foreach (var r in allRoles)
+                        {
+                            <option value="@r">@r</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-field-group">
+                    <label class="field-label">Account Status</label>
+                    <div class="checkbox-row" style="margin-top:.6rem;">
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="IsActive" id="editIsActive" value="true" />
+                            <span>Active Account</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-field-group">
+                <label class="field-label">Module Permissions</label>
+                <p class="field-hint">Select the modules this employee is authorized to access:</p>
+                <div class="modules-checklist">
+                    @foreach (var mod in allModules)
+                    {
+                        <label class="module-check-item">
+                            <input type="checkbox" name="SelectedModules" value="@mod" id="mod_@mod.Replace(" ", "_")" />
+                            <span>@mod</span>
+                        </label>
+                    }
+                </div>
+            </div>
+
+            <div class="modal-footer-glass">
+                <button type="button" class="btn-modal-secondary" onclick="closeEditModal()">Cancel</button>
+                <button type="submit" class="btn-modal-primary">Save Changes</button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -117,69 +266,273 @@
     .um-wrap { padding: 1.5rem 0; }
     .um-header {
         display: flex; align-items: flex-start; justify-content: space-between;
-        flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem;
+        flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;
     }
-    .um-title    { font-size: 1.5rem; font-weight: 800; margin: 0; }
-    .um-subtitle { font-size: .85rem; color: #94a3b8; margin: .3rem 0 0; display: flex; align-items: center; gap: .4rem; }
+    .um-title { font-size: 1.6rem; font-weight: 800; margin: 0; color: #f8fafc; }
+    .um-subtitle { font-size: .85rem; color: #94a3b8; margin: .35rem 0 0; display: flex; align-items: center; gap: .4rem; }
+    .super-badge { background: rgba(225,29,72,.18); color: #fb7185; padding: .15rem .45rem; border-radius: 4px; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
     .um-badge {
         display: flex; align-items: center; gap: .45rem;
         padding: .45rem 1rem;
-        background: rgba(245,158,11,.1); border: 1px solid rgba(245,158,11,.25);
-        border-radius: 10px; font-size: .78rem; color: #fbbf24; font-weight: 600;
+        background: rgba(2,132,199,.12); border: 1px solid rgba(2,132,199,.3);
+        border-radius: 10px; font-size: .78rem; color: #38bdf8; font-weight: 600;
     }
 
-    .um-table-wrap { overflow-x: auto; margin-bottom: 2.5rem; }
-    .um-table {
-        width: 100%; border-collapse: collapse;
-        font-size: .85rem;
+    .alert-banner {
+        padding: .75rem 1.25rem; border-radius: 10px; margin-bottom: 1.25rem;
+        display: flex; align-items: center; gap: .65rem; font-size: .85rem;
     }
+    .alert-banner.success { background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.3); color: #4ade80; }
+    .alert-banner.danger  { background: rgba(225,29,72,.12); border: 1px solid rgba(225,29,72,.3); color: #fb7185; }
+
+    .um-toolbar { margin-bottom: 1.25rem; }
+    .um-search-form { display: flex; gap: .75rem; max-width: 600px; }
+    .search-input-wrap {
+        position: relative; flex: 1; display: flex; align-items: center;
+    }
+    .search-icon { position: absolute; left: 14px; color: #64748b; font-size: .85rem; }
+    .um-search-input {
+        width: 100%; padding: .65rem 1rem .65rem 2.5rem;
+        background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
+        border-radius: 10px; color: #f1f5f9; font-size: .85rem;
+        outline: none; transition: border-color .2s;
+    }
+    .um-search-input:focus { border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2,132,199,.18); }
+    .clear-search {
+        position: absolute; right: 12px; color: #64748b; text-decoration: none; padding: .2rem;
+    }
+    .clear-search:hover { color: #f1f5f9; }
+    .btn-search {
+        padding: .65rem 1.2rem; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12);
+        border-radius: 10px; color: #e2e8f0; font-size: .85rem; font-weight: 600; cursor: pointer;
+        display: flex; align-items: center; gap: .4rem; transition: background .15s;
+    }
+    .btn-search:hover { background: rgba(255,255,255,.12); }
+
+    .um-table-card {
+        background: rgba(15, 23, 42, 0.6);
+        border: 1px solid rgba(255,255,255,.08);
+        border-radius: 16px;
+        backdrop-filter: blur(20px);
+        overflow: hidden;
+        margin-bottom: 2rem;
+    }
+    .um-table-wrap { overflow-x: auto; }
+    .um-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
     .um-table th {
-        padding: .7rem 1rem;
-        background: rgba(255,255,255,.04);
+        padding: .85rem 1.1rem;
+        background: rgba(255,255,255,.03);
         border-bottom: 1px solid rgba(255,255,255,.08);
         text-align: left;
-        font-size: .72rem; font-weight: 600; letter-spacing: .07em;
+        font-size: .72rem; font-weight: 700; letter-spacing: .08em;
         text-transform: uppercase; color: #64748b;
     }
     .um-table td {
-        padding: .85rem 1rem;
-        border-bottom: 1px solid rgba(255,255,255,.05);
+        padding: .95rem 1.1rem;
+        border-bottom: 1px solid rgba(255,255,255,.04);
         vertical-align: middle;
     }
-    .um-table tr:hover td { background: rgba(255,255,255,.025); }
+    .um-table tr:hover td { background: rgba(255,255,255,.02); }
 
-    .user-email { display: block; font-weight: 500; color: #e2e8f0; }
-    .user-id    { display: block; font-family: 'JetBrains Mono', monospace; font-size: .68rem; color: #475569; margin-top: 2px; }
+    .pr-cell { display: flex; align-items: center; gap: .5rem; }
+    .id-icon { color: #0284c7; font-size: .95rem; }
+    .pr-name { font-weight: 700; color: #f8fafc; font-family: 'JetBrains Mono', monospace; font-size: .92rem; }
+    .super-tag {
+        font-size: .62rem; font-weight: 800; padding: .1rem .4rem;
+        border-radius: 4px; background: linear-gradient(135deg, #e11d48, #0284c7);
+        color: #fff; letter-spacing: .05em;
+    }
+    .emp-date { display: block; font-size: .7rem; color: #64748b; margin-top: 2px; }
+    .sap-text, .org-text { font-family: 'JetBrains Mono', monospace; font-size: .82rem; color: #cbd5e1; }
 
     .role-pill {
-        display: inline-block; margin: 2px 3px;
-        padding: .15rem .6rem;
-        border-radius: 5px; font-size: .7rem; font-weight: 600; letter-spacing: .05em;
+        display: inline-block; padding: .2rem .65rem; border-radius: 6px;
+        font-size: .72rem; font-weight: 700; letter-spacing: .04em;
     }
-    .role-pill.administrator     { background:rgba(245,158,11,.15); color:#fbbf24; border:1px solid rgba(245,158,11,.3); }
-    .role-pill.treasurymanager   { background:rgba(225,29,72,.12);  color:#fb7185; border:1px solid rgba(225,29,72,.25); }
-    .role-pill.treasuryexecutive { background:rgba(2,132,199,.12);  color:#38bdf8; border:1px solid rgba(2,132,199,.25); }
-    .role-pill.auditor           { background:rgba(20,184,166,.12); color:#2dd4bf; border:1px solid rgba(20,184,166,.25); }
+    .role-pill.superadministrator { background: rgba(225,29,72,.2);  color: #fb7185; border: 1px solid rgba(225,29,72,.4); }
+    .role-pill.administrator      { background: rgba(245,158,11,.15); color: #fbbf24; border: 1px solid rgba(245,158,11,.3); }
+    .role-pill.treasurymanager    { background: rgba(168,85,247,.15); color: #c084fc; border: 1px solid rgba(168,85,247,.3); }
+    .role-pill.treasuryexecutive  { background: rgba(2,132,199,.15);  color: #38bdf8; border: 1px solid rgba(2,132,199,.3); }
+    .role-pill.auditor            { background: rgba(20,184,166,.15); color: #2dd4bf; border: 1px solid rgba(20,184,166,.3); }
 
-    .badge-yes { color:#4ade80; font-size:.8rem; }
-    .badge-no  { color:#f87171; font-size:.8rem; }
-
-    .um-section-title { font-size: 1rem; font-weight: 700; margin-bottom: 1rem; color: #94a3b8; }
-    .roles-grid { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1.25rem; }
-    .role-card {
-        display: flex; align-items: center; gap: .55rem;
-        padding: .55rem 1rem;
-        border-radius: 10px; font-size: .82rem; font-weight: 600;
-        border: 1px solid transparent;
+    .status-pill {
+        display: inline-flex; align-items: center; gap: .35rem;
+        font-size: .75rem; font-weight: 600; padding: .2rem .55rem; border-radius: 6px;
     }
-    .role-card.administrator     { background:rgba(245,158,11,.1); border-color:rgba(245,158,11,.25); color:#fbbf24; }
-    .role-card.treasurymanager   { background:rgba(225,29,72,.1);  border-color:rgba(225,29,72,.22);  color:#fb7185; }
-    .role-card.treasuryexecutive { background:rgba(2,132,199,.1);  border-color:rgba(2,132,199,.22);  color:#38bdf8; }
-    .role-card.auditor           { background:rgba(20,184,166,.1); border-color:rgba(20,184,166,.22); color:#2dd4bf; }
+    .status-pill.active   { background: rgba(34,197,94,.12); color: #4ade80; border: 1px solid rgba(34,197,94,.25); }
+    .status-pill.inactive { background: rgba(239,68,68,.12); color: #f87171; border: 1px solid rgba(239,68,68,.25); }
 
-    .um-note {
-        font-size: .78rem; color: #475569;
-        display: flex; align-items: flex-start; gap: .5rem; line-height: 1.6;
+    .pw-flag {
+        display: inline-flex; align-items: center; gap: .35rem;
+        font-size: .72rem; font-weight: 600; padding: .15rem .5rem; border-radius: 4px;
     }
-    .um-note code { background:rgba(255,255,255,.07); padding:.1rem .4rem; border-radius:4px; color:#94a3b8; }
+    .pw-flag.must-change { background: rgba(245,158,11,.15); color: #fbbf24; border: 1px solid rgba(245,158,11,.3); }
+    .pw-flag.ok          { color: #64748b; }
+
+    .modules-cell { display: flex; flex-wrap: wrap; gap: .3rem; max-width: 320px; }
+    .module-chip {
+        font-size: .68rem; padding: .15rem .45rem; border-radius: 4px;
+        background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08);
+        color: #94a3b8; white-space: nowrap;
+    }
+    .module-chip.all {
+        background: rgba(99,102,241,.15); border-color: rgba(99,102,241,.3); color: #a5b4fc; font-weight: 600;
+    }
+
+    .btn-group-actions { display: inline-flex; align-items: center; gap: .4rem; }
+    .btn-action {
+        padding: .35rem .75rem; border-radius: 8px; font-size: .78rem; font-weight: 600;
+        cursor: pointer; border: 1px solid transparent; display: inline-flex; align-items: center; gap: .35rem;
+        transition: all .15s ease;
+    }
+    .btn-action.edit {
+        background: rgba(2,132,199,.12); border-color: rgba(2,132,199,.3); color: #38bdf8;
+    }
+    .btn-action.edit:hover { background: rgba(2,132,199,.25); }
+    .btn-action.reset {
+        background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.3); color: #fbbf24;
+    }
+    .btn-action.reset:hover { background: rgba(245,158,11,.25); }
+    .btn-action.deactivate {
+        background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.3); color: #f87171;
+    }
+    .btn-action.deactivate:hover { background: rgba(239,68,68,.25); }
+    .btn-action.activate {
+        background: rgba(34,197,94,.12); border-color: rgba(34,197,94,.3); color: #4ade80;
+    }
+    .btn-action.activate:hover { background: rgba(34,197,94,.25); }
+
+    .um-info-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    @@media (max-width: 800px) { .um-info-cards { grid-template-columns: 1fr; } }
+    .info-card {
+        background: rgba(255,255,255,.025); border: 1px solid rgba(255,255,255,.07);
+        border-radius: 14px; padding: 1.25rem 1.5rem;
+    }
+    .info-card h3 { font-size: .95rem; font-weight: 700; color: #f1f5f9; margin-bottom: .85rem; display: flex; align-items: center; gap: .5rem; }
+    .role-list-info { list-style: none; padding: 0; margin: 0; font-size: .8rem; color: #94a3b8; }
+    .role-list-info li { margin-bottom: .45rem; line-height: 1.5; }
+    .role-list-info strong { color: #e2e8f0; }
+    .modules-grid-info { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .m-chip {
+        background: rgba(2,132,199,.12); border: 1px solid rgba(2,132,199,.25);
+        color: #38bdf8; font-size: .75rem; font-weight: 600; padding: .25rem .6rem; border-radius: 6px;
+    }
+    .small-muted { font-size: .75rem; color: #64748b; line-height: 1.5; }
+
+    /* Modal styles */
+    .modal-backdrop-custom {
+        position: fixed; inset: 0; z-index: 99999;
+        background: rgba(0,0,0,.75); backdrop-filter: blur(8px);
+        display: flex; align-items: center; justify-content: center; padding: 1.5rem;
+    }
+    .modal-box-glass {
+        width: 100%; max-width: 520px;
+        background: rgba(15, 23, 42, 0.96);
+        border: 1px solid rgba(255,255,255,.15);
+        border-radius: 18px; padding: 1.75rem 2rem;
+        box-shadow: 0 25px 60px rgba(0,0,0,.8);
+        animation: modal-pop .2s ease;
+    }
+    @@keyframes modal-pop { from { transform: scale(.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    .modal-header-glass {
+        display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem;
+        padding-bottom: .85rem; border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .modal-header-glass h2 { font-size: 1.25rem; font-weight: 700; margin: 0; color: #f8fafc; display: flex; align-items: center; gap: .5rem; }
+    .btn-close-modal { background: none; border: none; font-size: 1.6rem; color: #64748b; cursor: pointer; line-height: 1; }
+    .btn-close-modal:hover { color: #f1f5f9; }
+
+    .form-field-group { margin-bottom: 1.15rem; }
+    .field-label { display: block; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; margin-bottom: .45rem; }
+    .field-hint { font-size: .75rem; color: #64748b; margin-bottom: .6rem; }
+    .readonly-badge {
+        display: inline-block; padding: .4rem .85rem;
+        background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
+        border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: .95rem; font-weight: 700; color: #38bdf8;
+    }
+    .modal-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .glass-select, .glass-input {
+        width: 100%; padding: .65rem .85rem;
+        background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+        border-radius: 8px; color: #f1f5f9; font-size: .85rem; outline: none;
+    }
+    .glass-select option { background: #0f172a; color: #f1f5f9; }
+    .glass-select:focus, .glass-input:focus { border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2,132,199,.18); }
+
+    .input-wrap-pw { position: relative; }
+    .pw-eye-btn {
+        position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+        background: none; border: none; color: #64748b; cursor: pointer; padding: .25rem;
+    }
+    .pw-eye-btn:hover { color: #f1f5f9; }
+
+    .checkbox-label {
+        display: flex; align-items: center; gap: .55rem; font-size: .82rem; color: #cbd5e1; cursor: pointer;
+    }
+    .checkbox-label input[type=checkbox] { accent-color: #0284c7; width: 16px; height: 16px; }
+
+    .modules-checklist {
+        display: grid; grid-template-columns: 1fr 1fr; gap: .6rem;
+        background: rgba(255,255,255,.03); padding: .75rem 1rem; border-radius: 10px; border: 1px solid rgba(255,255,255,.06);
+    }
+    .module-check-item {
+        display: flex; align-items: center; gap: .5rem; font-size: .8rem; color: #cbd5e1; cursor: pointer;
+    }
+    .module-check-item input[type=checkbox] { accent-color: #0284c7; width: 15px; height: 15px; }
+
+    .modal-footer-glass {
+        display: flex; align-items: center; justify-content: flex-end; gap: .75rem;
+        margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,.08);
+    }
+    .btn-modal-secondary {
+        padding: .65rem 1.25rem; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1);
+        border-radius: 8px; color: #94a3b8; font-size: .85rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-modal-secondary:hover { background: rgba(255,255,255,.1); color: #f1f5f9; }
+    .btn-modal-primary {
+        padding: .65rem 1.4rem; background: linear-gradient(135deg, #0284c7, #2563eb); border: none;
+        border-radius: 8px; color: #fff; font-size: .85rem; font-weight: 600; cursor: pointer;
+        box-shadow: 0 4px 14px rgba(2,132,199,.35);
+    }
+    .btn-modal-primary:hover { transform: translateY(-1px); }
+    .btn-danger-glow { background: linear-gradient(135deg, #e11d48, #be185d); box-shadow: 0 4px 14px rgba(225,29,72,.35); }
 </style>
+
+<script>
+    async function openEditModal(prno) {
+        try {
+            const resp = await fetch(`/UserManagement/GetEmployee?prno=${encodeURIComponent(prno)}`);
+            const data = await resp.json();
+            if (!data.success) {
+                alert(data.message || 'Error fetching employee details');
+                return;
+            }
+
+            document.getElementById('editPrNumber').value = data.prNumber;
+            document.getElementById('displayPrNumber').textContent = data.prNumber;
+            document.getElementById('editRole').value = data.role;
+            document.getElementById('editIsActive').checked = data.isActive;
+
+            // Checkboxes
+            const allBoxes = document.querySelectorAll('input[name="SelectedModules"]');
+            allBoxes.forEach(b => {
+                b.checked = data.modules && data.modules.some(m => m.toLowerCase() === b.value.toLowerCase());
+            });
+
+            document.getElementById('editModalBackdrop').style.display = 'flex';
+        } catch (err) {
+            console.error(err);
+            alert('Failed to load employee details.');
+        }
+    }
+
+    function closeEditModal() {
+        document.getElementById('editModalBackdrop').style.display = 'none';
+    }
+
+    // Close on backdrop click
+    document.getElementById('editModalBackdrop')?.addEventListener('click', (e) => {
+        if (e.target.id === 'editModalBackdrop') closeEditModal();
+    });
+</script>

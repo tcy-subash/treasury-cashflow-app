@@ -1,6 +1,8 @@
 @using Microsoft.AspNetCore.Identity
+@using DotNetMvcTest.Services
 @inject SignInManager<IdentityUser> SignInManager
 @inject UserManager<IdentityUser> UserManager
+@inject IEmployeeAuthService AuthService
 
 <!DOCTYPE html>
 <html lang="en">
@@ -40,10 +42,10 @@
             pointer-events: none;
         }
 
-        /* Stacking order: header > nav card > main > canvas */
+        /* Stacking order: header > nav card > canvas */
         .glass-header         { position: relative; z-index: 100; }
         .page-navigation-card { position: relative; z-index: 10;  }
-        .app-main             { position: relative; z-index: 1;   }
+        .app-main             { position: relative; }
 
         /* ── GRID LINES BACKGROUND ─────────────────────────────── */
         body::before {
@@ -101,13 +103,13 @@
             position: absolute;
             top: calc(100% + 10px);
             right: 0;
-            min-width: 200px;
-            background: rgba(10,15,25,.95);
-            border: 1px solid rgba(255,255,255,.1);
+            min-width: 210px;
+            background: rgba(10,15,25,.96);
+            border: 1px solid rgba(255,255,255,.12);
             border-radius: 12px;
             padding: .5rem;
             backdrop-filter: blur(20px);
-            box-shadow: 0 16px 40px rgba(0,0,0,.6);
+            box-shadow: 0 16px 40px rgba(0,0,0,.7);
             z-index: 9999;
             display: none;
             animation: drop-in .18s ease both;
@@ -125,8 +127,8 @@
             border-bottom: 1px solid rgba(255,255,255,.07);
             margin-bottom: .35rem;
         }
-        .user-info-email { font-size: .75rem; color: #e2e8f0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .user-info-role  { font-size: .68rem; color: #64748b; margin-top: 2px; }
+        .user-info-email { font-size: .8rem; color: #f8fafc; font-weight: 700; font-family: 'JetBrains Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .user-info-role  { font-size: .68rem; color: #38bdf8; margin-top: 2px; font-weight: 600; }
 
         .dropdown-item-link {
             display: flex; align-items: center; gap: .55rem;
@@ -183,17 +185,71 @@
         var isReconcile    = currentController == "Reconciliation";
         var isUserMgmt     = currentController == "UserManagement";
 
-        var isLoggedIn = SignInManager.IsSignedIn(User);
-        var currentUser = isLoggedIn ? UserManager.GetUserName(User) : null;
-        var isAdmin = User.IsInRole("Administrator");
-        var userInitial = currentUser?.Length > 0 ? currentUser[0].ToString().ToUpper() : "?";
+        var isLoggedIn = User.Identity?.IsAuthenticated == true;
+        var currentUser = isLoggedIn ? (User.Identity?.Name ?? "Employee") : null;
+        var employeeName = isLoggedIn ? (User.FindFirst("EmployeeName")?.Value ?? User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value) : null;
+        var positionCode = isLoggedIn ? User.FindFirst("Positioncode")?.Value : null;
+        var orgCode = isLoggedIn ? User.FindFirst("OrgCode")?.Value : null;
+        var avatarPath = isLoggedIn ? User.FindFirst("AvatarPath")?.Value : null;
+        var profileTheme = isLoggedIn ? User.FindFirst("ProfileTheme")?.Value : null;
+        int? gender = int.TryParse(
+            User.FindFirst("Gender")?.Value,
+            out var genderValue)
+                ? genderValue
+                : null;
+
+        // Dynamic header fallback for existing sessions or direct lookups
+        if (isLoggedIn &&
+            !string.IsNullOrWhiteSpace(currentUser) &&
+            (string.IsNullOrWhiteSpace(employeeName) || !gender.HasValue || string.IsNullOrWhiteSpace(avatarPath) || string.IsNullOrWhiteSpace(profileTheme)))
+        {
+            var empProfile = await AuthService.GetByPrNumberAsync(currentUser);
+            if (empProfile != null)
+            {
+                if (!string.IsNullOrWhiteSpace(empProfile.Name)) employeeName = empProfile.Name;
+                if (!string.IsNullOrWhiteSpace(empProfile.Positioncode)) positionCode = empProfile.Positioncode;
+                if (!string.IsNullOrWhiteSpace(empProfile.c03_ORGANISATION_CODE)) orgCode = empProfile.c03_ORGANISATION_CODE;
+                if (string.IsNullOrWhiteSpace(avatarPath) && !string.IsNullOrWhiteSpace(empProfile.AvatarPath)) avatarPath = empProfile.AvatarPath;
+                if (string.IsNullOrWhiteSpace(profileTheme) && !string.IsNullOrWhiteSpace(empProfile.ProfileTheme)) profileTheme = empProfile.ProfileTheme;
+                gender ??= empProfile.Gender;
+            }
+        }
+
+        var normalizedProfileTheme = gender == 2 ? "Female" : "Male";
+        var profileThemeClass = normalizedProfileTheme == "Female" ? "profile-theme-pink" : "profile-theme-blue";
+
+        // Header Top Line: {Employee Name} — {Positioncode} (fallback gracefully to PR number if name empty)
+        string headerTopLine = !string.IsNullOrWhiteSpace(employeeName)
+            ? (!string.IsNullOrWhiteSpace(positionCode) ? $"{employeeName} — {positionCode}" : employeeName)
+            : (!string.IsNullOrWhiteSpace(positionCode) ? $"{currentUser} — {positionCode}" : (currentUser ?? "Employee"));
+
+        // Header Bottom Line: PR {PR Number} · {Department}
+        string headerBottomLine = !string.IsNullOrWhiteSpace(orgCode)
+            ? $"PR {currentUser} · {orgCode}"
+            : $"PR {currentUser}";
+
+        var initialSource = !string.IsNullOrWhiteSpace(employeeName) ? employeeName : (currentUser ?? "?");
+        var userInitial = initialSource.Length > 0 ? initialSource[0].ToString().ToUpper() : "?";
+
+        var isSuperAdmin = User.IsInRole("SuperAdministrator") || AuthService.IsSuperAdministrator(currentUser ?? "");
+        var isAdmin = isSuperAdmin || User.IsInRole("Administrator");
 
         // Role label for the dropdown
-        string roleLabel = User.IsInRole("Administrator")     ? "Administrator"
+        string roleLabel = isSuperAdmin                      ? "Super Administrator"
+                         : User.IsInRole("Administrator")     ? "Administrator"
                          : User.IsInRole("TreasuryManager")   ? "Treasury Manager"
                          : User.IsInRole("TreasuryExecutive") ? "Treasury Executive"
                          : User.IsInRole("Auditor")           ? "Auditor"
-                         : "User";
+                         : "Employee";
+
+        // Module permissions checks (SuperAdministrator bypasses all)
+        var userPermissions = isLoggedIn ? await AuthService.GetEmployeePermissionsAsync(currentUser!) : new List<string>();
+        bool HasPerm(string mod) => isSuperAdmin || userPermissions.Any(p => string.Equals(p, mod, StringComparison.OrdinalIgnoreCase));
+
+        var canViewDashboard     = !isLoggedIn || HasPerm("Dashboard");
+        var canViewCashFlow      = isLoggedIn && HasPerm("Cash Flow");
+        var canViewOtherTreasury = isLoggedIn && HasPerm("Other Treasury modules");
+        var canViewUserMgmt      = isLoggedIn && (isAdmin || HasPerm("User Management"));
     }
 
 <header class="glass-header">
@@ -236,25 +292,35 @@
                 <!-- User profile chip with dropdown -->
                 <div class="user-menu-wrap" id="userMenuWrap">
                     <button type="button"
-                            class="profile-chip"
+                            class="profile-chip @profileThemeClass"
                             id="userMenuBtn"
                             aria-haspopup="true"
                             aria-expanded="false"
                             title="User menu">
-                        <span class="profile-avatar">@userInitial</span>
+                        <span class="profile-avatar" id="headerProfileAvatar">
+                            @if (!string.IsNullOrWhiteSpace(avatarPath))
+                            {
+                                <img src="@avatarPath" alt="@headerTopLine avatar" class="profile-avatar-img" />
+                            }
+                            else
+                            {
+                                @userInitial
+                            }
+                        </span>
+                        
                         <span class="profile-label">
-                            <strong>@(currentUser?.Split('@')[0])</strong>
-                            <small>@roleLabel</small>
+                            <strong>@headerTopLine</strong>
+                            <small>@headerBottomLine</small>
                         </span>
                         <i class="fa-solid fa-chevron-down" style="font-size:.6rem;color:#64748b;margin-left:.25rem;"></i>
                     </button>
 
                     <div class="user-dropdown" role="menu" id="userDropdown">
                         <div class="user-info">
-                            <div class="user-info-email">@currentUser</div>
-                            <div class="user-info-role">@roleLabel</div>
+                            <div class="user-info-email">@headerTopLine</div>
+                            <!-- <div class="user-info-role">@headerBottomLine (@roleLabel)</div> -->
                         </div>
-                        @if (isAdmin)
+                        @if (canViewUserMgmt)
                         {
                             <a class="dropdown-item-link"
                                asp-controller="UserManagement"
@@ -269,6 +335,17 @@
                                 <i class="fa-solid fa-arrow-right-from-bracket"></i> Sign Out
                             </button>
                         </form>
+                        <button type="button"
+                                class="change-avatar-btn"
+                                id="openAvatarModalBtn"
+                                role="menuitem"
+                                aria-label="Change Avatar">
+                            <span class="change-avatar-btn-left">
+                                <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+                                <span>Change Avatar</span>
+                            </span>
+                            <span class="change-avatar-new-badge">NEW</span>
+                        </button>
                     </div>
                 </div>
             }
@@ -289,43 +366,50 @@
     </nav>
 </header>
 
-
-
 <nav class="page-navigation-card" aria-label="Page navigation">
     <div class="nav-links">
-        <a class="glass-nav-link @(isDashboard ? "active" : "")"
-           asp-controller="Dashboard" asp-action="Index">
-            <i class="fa-solid fa-chart-pie"></i>
-            <span>Dashboard</span>
-        </a>
+        @if (canViewDashboard)
+        {
+            <a class="glass-nav-link @(isDashboard ? "active" : "")"
+               asp-controller="Dashboard" asp-action="Index">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Dashboard</span>
+            </a>
+        }
 
         @if (isLoggedIn)
         {
-            <a class="glass-nav-link @(isCashFlow ? "active" : "")"
-               asp-controller="CashFlowPage" asp-action="Index">
-                <i class="fa-solid fa-money-bill-transfer"></i>
-                <span>Cash Flow</span>
-            </a>
+            @if (canViewCashFlow)
+            {
+                <a class="glass-nav-link @(isCashFlow ? "active" : "")"
+                   asp-controller="CashFlowPage" asp-action="Index">
+                    <i class="fa-solid fa-money-bill-transfer"></i>
+                    <span>Cash Flow</span>
+                </a>
+            }
 
-            <a class="glass-nav-link @(isBorrowings ? "active" : "")"
-               asp-controller="Borrowings" asp-action="Index">
-                <i class="fa-solid fa-landmark"></i>
-                <span>Borrowings</span>
-            </a>
+            @if (canViewOtherTreasury)
+            {
+                <a class="glass-nav-link @(isBorrowings ? "active" : "")"
+                   asp-controller="Borrowings" asp-action="Index">
+                    <i class="fa-solid fa-landmark"></i>
+                    <span>Borrowings</span>
+                </a>
 
-            <a class="glass-nav-link @(isInvestments ? "active" : "")"
-               asp-controller="Investments" asp-action="Index">
-                <i class="fa-solid fa-arrow-trend-up"></i>
-                <span>Investments</span>
-            </a>
+                <a class="glass-nav-link @(isInvestments ? "active" : "")"
+                   asp-controller="Investments" asp-action="Index">
+                    <i class="fa-solid fa-arrow-trend-up"></i>
+                    <span>Investments</span>
+                </a>
 
-            <a class="glass-nav-link @(isReconcile ? "active" : "")"
-               asp-controller="Reconciliation" asp-action="Index">
-                <i class="fa-solid fa-scale-balanced"></i>
-                <span>Reconciliation</span>
-            </a>
+                <a class="glass-nav-link @(isReconcile ? "active" : "")"
+                   asp-controller="Reconciliation" asp-action="Index">
+                    <i class="fa-solid fa-scale-balanced"></i>
+                    <span>Reconciliation</span>
+                </a>
+            }
 
-            @if (isAdmin)
+            @if (canViewUserMgmt)
             {
                 <a class="glass-nav-link @(isUserMgmt ? "active" : "")"
                    asp-controller="UserManagement" asp-action="Index">
@@ -337,12 +421,9 @@
     </div>
 </nav>
 
-
-
 <main role="main" class="app-main">
     @RenderBody()
 </main>
-
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
@@ -460,6 +541,250 @@
             drawParticles();
         })();
     </script>
+
+    @if (isLoggedIn)
+    {
+        <div class="avatar-modal-backdrop"
+             id="avatarModalBackdrop"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="avatarModalTitle"
+             aria-hidden="true">
+            <div class="avatar-modal-dialog">
+                <div class="avatar-modal-header">
+                    <h2 class="avatar-modal-title" id="avatarModalTitle">
+                        <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+                        <span>Choose Your Avatar</span>
+                    </h2>
+                    <button type="button" class="avatar-modal-close" id="closeAvatarModalBtn" aria-label="Close modal">&times;</button>
+                </div>
+
+                <div class="avatar-modal-body">
+                    <div>
+                        <div class="avatar-controls-bar">
+                            <div class="avatar-filter-group" role="group" aria-label="Filter avatars by category">
+                                <button type="button" class="avatar-filter-btn active" data-filter="All">All (25)</button>
+                                <button type="button" class="avatar-filter-btn" data-filter="Male">Male</button>
+                                <button type="button" class="avatar-filter-btn" data-filter="Female">Female</button>
+                            </div>
+                            <div class="avatar-theme-group" role="group" aria-label="Select profile colour theme">
+                                <button type="button" class="avatar-theme-btn theme-male @(normalizedProfileTheme == "Male" ? "active" : "")" data-theme="Male">
+                                    <i class="fa-solid fa-mars" aria-hidden="true"></i> Male (Blue)
+                                </button>
+                                <button type="button" class="avatar-theme-btn theme-female @(normalizedProfileTheme == "Female" ? "active" : "")" data-theme="Female">
+                                    <i class="fa-solid fa-venus" aria-hidden="true"></i> Female (Pink)
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="avatar-grid" id="avatarGrid" role="listbox" aria-label="Available avatar illustrations">
+                            @foreach (var item in DotNetMvcTest.Models.AvatarCatalog.All)
+                            {
+                                var isSelected = string.Equals(avatarPath, item.Path, StringComparison.OrdinalIgnoreCase);
+                                var themeOutlineClass = normalizedProfileTheme == "Female" ? "theme-female" : "theme-male";
+                                <button type="button"
+                                        class="avatar-option @(isSelected ? $"selected {themeOutlineClass}" : "")"
+                                        data-path="@item.Path"
+                                        data-category="@item.Category"
+                                        aria-label="@item.Label"
+                                        aria-selected="@(isSelected ? "true" : "false")"
+                                        title="@item.Label">
+                                    <img src="@item.Path" alt="@item.Label" loading="lazy" />
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    <aside class="avatar-preview-panel" aria-label="Live profile preview">
+                        <div class="avatar-preview-heading">Live Profile Preview</div>
+                        <div class="avatar-preview-chip @(normalizedProfileTheme == "Female" ? "theme-pink" : "")" id="avatarPreviewChip">
+                            <span class="avatar-preview-circle" id="avatarPreviewCircle">
+                                @if (!string.IsNullOrWhiteSpace(avatarPath))
+                                {
+                                    <img src="@avatarPath" alt="Preview avatar" />
+                                }
+                                else
+                                {
+                                    @userInitial
+                                }
+                            </span>
+                            <span class="avatar-preview-meta">
+                                <strong>@headerTopLine</strong>
+                                <small>@headerBottomLine</small>
+                            </span>
+                        </div>
+                        <div class="avatar-modal-status" id="avatarModalStatus" aria-live="polite"></div>
+                    </aside>
+                </div>
+
+                <div class="avatar-modal-footer">
+                    <button type="button" class="avatar-btn-cancel" id="cancelAvatarModalBtn">Cancel</button>
+                    <button type="button" class="avatar-btn-save" id="saveAvatarModalBtn">Save Changes</button>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            (function () {
+                const modal = document.getElementById("avatarModalBackdrop");
+                const openBtn = document.getElementById("openAvatarModalBtn");
+                const closeBtn = document.getElementById("closeAvatarModalBtn");
+                const cancelBtn = document.getElementById("cancelAvatarModalBtn");
+                const saveBtn = document.getElementById("saveAvatarModalBtn");
+                const userDropdown = document.getElementById("userDropdown");
+                const userMenuBtn = document.getElementById("userMenuBtn");
+                const headerProfileAvatar = document.getElementById("headerProfileAvatar");
+                const previewChip = document.getElementById("avatarPreviewChip");
+                const previewCircle = document.getElementById("avatarPreviewCircle");
+                const statusEl = document.getElementById("avatarModalStatus");
+                const filterBtns = document.querySelectorAll(".avatar-filter-btn");
+                const themeBtns = document.querySelectorAll(".avatar-theme-btn");
+                const avatarOptions = document.querySelectorAll(".avatar-option");
+
+                if (!modal || !openBtn) return;
+
+                let selectedPath = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(avatarPath ?? DotNetMvcTest.Models.AvatarCatalog.All[0].Path));
+                let selectedTheme = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(normalizedProfileTheme));
+                const userInitial = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(userInitial));
+
+                function updatePreview() {
+                    if (selectedTheme === "Female") {
+                        previewChip.classList.add("theme-pink");
+                    } else {
+                        previewChip.classList.remove("theme-pink");
+                    }
+
+                    if (selectedPath) {
+                        previewCircle.innerHTML = `<img src="${selectedPath}" alt="Preview avatar" />`;
+                    } else {
+                        previewCircle.textContent = userInitial;
+                    }
+
+                    avatarOptions.forEach(opt => {
+                        const isMatch = opt.dataset.path === selectedPath;
+                        opt.classList.remove("selected", "theme-male", "theme-female");
+                        opt.setAttribute("aria-selected", isMatch ? "true" : "false");
+                        if (isMatch) {
+                            opt.classList.add("selected", selectedTheme === "Female" ? "theme-female" : "theme-male");
+                        }
+                    });
+
+                    themeBtns.forEach(btn => {
+                        btn.classList.toggle("active", btn.dataset.theme === selectedTheme);
+                    });
+                }
+
+                function openModal() {
+                    if (userDropdown) userDropdown.style.display = "none";
+                    if (userMenuBtn) userMenuBtn.setAttribute("aria-expanded", "false");
+                    statusEl.textContent = "";
+                    statusEl.className = "avatar-modal-status";
+                    updatePreview();
+                    modal.classList.add("is-open");
+                    modal.setAttribute("aria-hidden", "false");
+                    closeBtn?.focus();
+                }
+
+                function closeModal() {
+                    modal.classList.remove("is-open");
+                    modal.setAttribute("aria-hidden", "true");
+                }
+
+                openBtn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    openModal();
+                });
+
+                closeBtn?.addEventListener("click", closeModal);
+                cancelBtn?.addEventListener("click", closeModal);
+                modal.addEventListener("click", (e) => {
+                    if (e.target === modal) closeModal();
+                });
+                document.addEventListener("keydown", (e) => {
+                    if (e.key === "Escape" && modal.classList.contains("is-open")) {
+                        closeModal();
+                    }
+                });
+
+                filterBtns.forEach(btn => {
+                    btn.addEventListener("click", () => {
+                        const filter = btn.dataset.filter;
+                        filterBtns.forEach(b => b.classList.toggle("active", b === btn));
+                        avatarOptions.forEach(opt => {
+                            const show = filter === "All" || opt.dataset.category === filter;
+                            opt.style.display = show ? "" : "none";
+                        });
+                    });
+                });
+
+                themeBtns.forEach(btn => {
+                    btn.addEventListener("click", () => {
+                        selectedTheme = btn.dataset.theme || "Male";
+                        updatePreview();
+                    });
+                });
+
+                avatarOptions.forEach(opt => {
+                    opt.addEventListener("click", () => {
+                        selectedPath = opt.dataset.path;
+                        updatePreview();
+                    });
+                });
+
+                saveBtn?.addEventListener("click", async () => {
+                    if (!selectedPath) {
+                        statusEl.textContent = "Please select an avatar.";
+                        statusEl.className = "avatar-modal-status error";
+                        return;
+                    }
+
+                    saveBtn.disabled = true;
+                    statusEl.textContent = "Saving...";
+                    statusEl.className = "avatar-modal-status";
+
+                    try {
+                        const tokenInput = document.querySelector('form.logout-form input[name="__RequestVerificationToken"]');
+                        const token = tokenInput ? tokenInput.value : "";
+
+                        const response = await fetch('@Url.Action("UpdateAvatar", "Account")', {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                                "RequestVerificationToken": token
+                            },
+                            body: JSON.stringify({
+                                avatarPath: selectedPath,
+                                profileTheme: selectedTheme
+                            })
+                        });
+
+                        const result = await response.json();
+                        if (!response.ok || !result.success) {
+                            throw new Error(result.message || "Failed to save avatar.");
+                        }
+
+                        // Update header profile chip & avatar immediately
+                        if (headerProfileAvatar) {
+                            headerProfileAvatar.innerHTML = `<img src="${result.avatarPath}" alt="Employee avatar" class="profile-avatar-img" />`;
+                        }
+                        if (userMenuBtn) {
+                            userMenuBtn.classList.remove("profile-theme-blue", "profile-theme-pink");
+                            userMenuBtn.classList.add(result.profileTheme === "Female" ? "profile-theme-pink" : "profile-theme-blue");
+                        }
+
+                        statusEl.textContent = "Saved!";
+                        statusEl.className = "avatar-modal-status success";
+                        setTimeout(closeModal, 450);
+                    } catch (err) {
+                        statusEl.textContent = err.message || "Error saving avatar.";
+                        statusEl.className = "avatar-modal-status error";
+                    } finally {
+                        saveBtn.disabled = false;
+                    }
+                });
+            })();
+        </script>
+    }
 
     @await RenderSectionAsync("Scripts", required: false)
 

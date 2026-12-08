@@ -1,6 +1,8 @@
 using System.Data;
 using System.Security.Claims;
+using DotNetMvcTest.Filters;
 using DotNetMvcTest.Models;
+using DotNetMvcTest.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -10,18 +12,22 @@ namespace DotNetMvcTest.Controllers
 {
     [ApiController]
     [Route("api/cashflow")]
-    [Authorize(Roles = "Administrator,TreasuryManager,TreasuryExecutive,Auditor")]
+    [Authorize(Roles = "SuperAdministrator,Administrator,TreasuryManager,TreasuryExecutive,Auditor")]
+    [RequireModule("Cash Flow")]
     public class CashFlowController : ControllerBase
     {
         private readonly IConfiguration _configuration;
         private readonly UserManager<IdentityUser> _userManager;
+        private readonly ICashFlowCalculationEngine _calculationEngine;
 
         public CashFlowController(
             IConfiguration configuration,
-            UserManager<IdentityUser> userManager)
+            UserManager<IdentityUser> userManager,
+            ICashFlowCalculationEngine calculationEngine)
         {
             _configuration = configuration;
             _userManager = userManager;
+            _calculationEngine = calculationEngine;
         }
 
         private SqlConnection CreateConnection()
@@ -94,13 +100,30 @@ namespace DotNetMvcTest.Controllers
 
             while (await reader.ReadAsync())
             {
+                int? serialNumber = null;
+                for (int i = 0; i < reader.FieldCount; i++)
+                {
+                    if (string.Equals(reader.GetName(i), "SerialNumber", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!reader.IsDBNull(i)) serialNumber = reader.GetInt32(i);
+                        break;
+                    }
+                }
+
+                var catId = reader.GetInt32(reader.GetOrdinal("CategoryId"));
+                if (!serialNumber.HasValue)
+                {
+                    serialNumber = CashFlowCategoryConstants.GetCanonicalSerialNumber(catId);
+                }
+
                 categories.Add(new
                 {
-                    categoryId = reader.GetInt32(
-                        reader.GetOrdinal("CategoryId")),
-
-                    categoryName = reader.GetString(
-                        reader.GetOrdinal("CategoryName"))
+                    categoryId = catId,
+                    categoryName = reader.GetString(reader.GetOrdinal("CategoryName")),
+                    serialNumber = serialNumber,
+                    sectionName = reader.GetString(reader.GetOrdinal("SectionName")),
+                    displayOrder = reader.GetInt32(reader.GetOrdinal("DisplayOrder")),
+                    rowType = reader.GetString(reader.GetOrdinal("RowType"))
                 });
             }
 
@@ -112,7 +135,7 @@ namespace DotNetMvcTest.Controllers
             [FromQuery] int financialYearId,
             [FromQuery] DateTime fromDate,
             [FromQuery] DateTime toDate,
-            [FromQuery] string valueType = "Actual")
+            [FromQuery] string? valueType = null)
         {
             if (financialYearId <= 0)
                 return BadRequest("Financial year ID must be greater than zero.");
@@ -120,8 +143,10 @@ namespace DotNetMvcTest.Controllers
             if (fromDate.Date > toDate.Date)
                 return BadRequest("From date must be on or before to date.");
 
-            if (valueType != "Actual" && valueType != "Projected")
-                return BadRequest("Value type must be Actual or Projected.");
+            var isAllTypes = string.IsNullOrWhiteSpace(valueType) || valueType.Equals("All", StringComparison.OrdinalIgnoreCase);
+
+            if (!isAllTypes && valueType != "Actual" && valueType != "Projected")
+                return BadRequest("Value type must be Actual, Projected, or omitted to return both.");
 
             await using var connection = CreateConnection();
 
@@ -131,59 +156,91 @@ namespace DotNetMvcTest.Controllers
                 CommandType = CommandType.StoredProcedure
             };
 
+            var config = _calculationEngine.GetDefaultConfig(financialYearId);
+            var queryFrom = (fromDate.Date < config.StartDate.Date) ? fromDate.Date : config.StartDate.Date;
+
             command.Parameters.Add(
                 "@FinancialYearId", SqlDbType.Int).Value = financialYearId;
 
             command.Parameters.Add(
-                "@FromDate", SqlDbType.Date).Value = fromDate.Date;
+                "@FromDate", SqlDbType.Date).Value = queryFrom;
 
             command.Parameters.Add(
                 "@ToDate", SqlDbType.Date).Value = toDate.Date;
 
             command.Parameters.Add(
-                "@ValueType", SqlDbType.VarChar, 12).Value = valueType;
+                "@ValueType", SqlDbType.VarChar, 12).Value = isAllTypes ? DBNull.Value : valueType;
 
             await connection.OpenAsync();
 
             await using var reader = await command.ExecuteReaderAsync();
+            var rawRows = await ReadRowsAsync(reader);
 
-            return Ok(await ReadRowsAsync(reader));
+            var calculatedGrid = _calculationEngine.CalculateStatementGrid(
+                rawRows, fromDate.Date, toDate.Date, config);
+
+            return Ok(calculatedGrid);
         }
 
         [HttpGet("summary")]
         public async Task<IActionResult> GetSummary(
             [FromQuery] int financialYearId,
             [FromQuery] DateTime asOfDate,
-            [FromQuery] string valueType = "Actual")
+            [FromQuery] string? valueType = null)
         {
             if (financialYearId <= 0)
                 return BadRequest("Financial year ID must be greater than zero.");
 
-            if (valueType != "Actual" && valueType != "Projected")
-                return BadRequest("Value type must be Actual or Projected.");
+            var isAllTypes = string.IsNullOrWhiteSpace(valueType) || valueType.Equals("All", StringComparison.OrdinalIgnoreCase);
+
+            if (!isAllTypes && valueType != "Actual" && valueType != "Projected")
+                return BadRequest("Value type must be Actual, Projected, or omitted to return both.");
 
             await using var connection = CreateConnection();
-
-            await using var command = new SqlCommand(
-                "dbo.usp_CashFlow_GetSummary", connection)
-            {
-                CommandType = CommandType.StoredProcedure
-            };
-
-            command.Parameters.Add(
-                "@FinancialYearId", SqlDbType.Int).Value = financialYearId;
-
-            command.Parameters.Add(
-                "@AsOfDate", SqlDbType.Date).Value = asOfDate.Date;
-
-            command.Parameters.Add(
-                "@ValueType", SqlDbType.VarChar, 12).Value = valueType;
-
             await connection.OpenAsync();
 
-            await using var reader = await command.ExecuteReaderAsync();
+            if (isAllTypes)
+            {
+                var summaryResult = new Dictionary<string, object?>();
 
-            return Ok(await ReadRowsAsync(reader));
+                foreach (var vt in new[] { "Actual", "Projected" })
+                {
+                    await using var cmd = new SqlCommand("dbo.usp_CashFlow_GetSummary", connection)
+                    {
+                        CommandType = CommandType.StoredProcedure
+                    };
+                    cmd.Parameters.Add("@FinancialYearId", SqlDbType.Int).Value = financialYearId;
+                    cmd.Parameters.Add("@AsOfDate", SqlDbType.Date).Value = asOfDate.Date;
+                    cmd.Parameters.Add("@ValueType", SqlDbType.VarChar, 12).Value = vt;
+
+                    await using var r = await cmd.ExecuteReaderAsync();
+                    var rows = await ReadRowsAsync(r);
+                    summaryResult[vt] = rows.FirstOrDefault();
+                }
+
+                return Ok(summaryResult);
+            }
+            else
+            {
+                await using var command = new SqlCommand(
+                    "dbo.usp_CashFlow_GetSummary", connection)
+                {
+                    CommandType = CommandType.StoredProcedure
+                };
+
+                command.Parameters.Add(
+                    "@FinancialYearId", SqlDbType.Int).Value = financialYearId;
+
+                command.Parameters.Add(
+                    "@AsOfDate", SqlDbType.Date).Value = asOfDate.Date;
+
+                command.Parameters.Add(
+                    "@ValueType", SqlDbType.VarChar, 12).Value = valueType!;
+
+                await using var reader = await command.ExecuteReaderAsync();
+
+                return Ok(await ReadRowsAsync(reader));
+            }
         }
 
         [HttpGet("transactions")]
@@ -242,7 +299,7 @@ namespace DotNetMvcTest.Controllers
         // Strictly Denied: Auditor
         // =================================================================
         [HttpPost("save")]
-        [Authorize(Roles = "Administrator,TreasuryManager,TreasuryExecutive")]
+        [Authorize(Roles = "SuperAdministrator,Administrator,TreasuryManager,TreasuryExecutive")]
         public async Task<IActionResult> SaveBatch([FromBody] SaveBatchRequest request)
         {
             if (!ModelState.IsValid)
@@ -253,6 +310,13 @@ namespace DotNetMvcTest.Controllers
             if (request.Cells == null || request.Cells.Count == 0)
             {
                 return BadRequest(new { success = false, error = "At least one cell change must be submitted." });
+            }
+
+            // Calculation Engine Validation: Rejects calculated/summary rows and invalid FY dates
+            var (isValidSubmission, validationError) = _calculationEngine.ValidateSaveBatchSubmission(request);
+            if (!isValidSubmission)
+            {
+                return BadRequest(new { success = false, error = validationError });
             }
 
             // 1. Resolve Identity strictly from authenticated principal
@@ -331,9 +395,15 @@ namespace DotNetMvcTest.Controllers
                     CommandType = CommandType.StoredProcedure
                 };
 
+                // Always resolve PR Number from authenticated session — never trust the request body.
+                var prNumber = User.Identity?.Name
+                               ?? User.FindFirstValue(ClaimTypes.NameIdentifier)
+                               ?? string.Empty;
+
                 command.Parameters.Add("@FinancialYearId", SqlDbType.Int).Value = request.FinancialYearId;
-                command.Parameters.Add("@PrNumber", SqlDbType.NVarChar, 100).Value = request.PrNumber.Trim();
-                command.Parameters.Add("@Remark", SqlDbType.NVarChar, 1000).Value = request.Remark.Trim();
+                command.Parameters.Add("@PrNumber", SqlDbType.NVarChar, 100).Value = prNumber;
+                var remarkValue = string.IsNullOrWhiteSpace(request.Remark) ? (object)DBNull.Value : request.Remark.Trim();
+                command.Parameters.Add("@Remark", SqlDbType.NVarChar, 1000).Value = remarkValue;
                 command.Parameters.Add("@ModifiedByUserId", SqlDbType.NVarChar, 450).Value = userId;
                 command.Parameters.Add("@ModifiedByEmail", SqlDbType.NVarChar, 256).Value = userEmail;
                 command.Parameters.Add("@BatchId", SqlDbType.UniqueIdentifier).Value = batchId;
@@ -383,13 +453,10 @@ namespace DotNetMvcTest.Controllers
             }
         }
 
-        // =================================================================
-        // AUDIT HISTORY ENDPOINT
-        // Authorized: Administrator, TreasuryManager, Auditor
-        // Denied: TreasuryExecutive
-        // =================================================================
+
         [HttpGet("audit")]
-        [Authorize(Roles = "Administrator,TreasuryManager,Auditor")]
+        [Authorize(Roles = "SuperAdministrator,Administrator,TreasuryManager,Auditor")]
+        [RequireModule("Audit History")]
         public async Task<IActionResult> GetAuditHistory(
             [FromQuery] int financialYearId = 1,
             [FromQuery] string? prNumber = null,
@@ -463,7 +530,7 @@ namespace DotNetMvcTest.Controllers
                             OldAmount = reader.IsDBNull(reader.GetOrdinal("OldAmount")) ? null : reader.GetDecimal(reader.GetOrdinal("OldAmount")),
                             NewAmount = reader.IsDBNull(reader.GetOrdinal("NewAmount")) ? null : reader.GetDecimal(reader.GetOrdinal("NewAmount")),
                             PrNumber = reader.GetString(reader.GetOrdinal("PrNumber")),
-                            Remark = reader.GetString(reader.GetOrdinal("Remark")),
+                            Remark = reader.IsDBNull(reader.GetOrdinal("Remark")) ? string.Empty : reader.GetString(reader.GetOrdinal("Remark")),
                             ModifiedByUserId = reader.GetString(reader.GetOrdinal("ModifiedByUserId")),
                             ModifiedByEmail = reader.GetString(reader.GetOrdinal("ModifiedByEmail")),
                             ModifiedAtUtc = reader.GetDateTime(reader.GetOrdinal("ModifiedAtUtc"))
