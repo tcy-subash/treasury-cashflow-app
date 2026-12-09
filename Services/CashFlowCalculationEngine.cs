@@ -12,7 +12,7 @@ public class CashFlowCalculationEngine : ICashFlowCalculationEngine
             FinancialYearName = "2026-2027",
             StartDate = new DateTime(2026, 4, 1),
             EndDate = new DateTime(2027, 3, 31),
-            BaseOpeningBalance = 33.5510m,
+            BaseOpeningBalance = 0m,
             IndAsNetWorth = 11811.66m,
             SbiSanctionLimit = 3000.00m
         };
@@ -27,6 +27,11 @@ public class CashFlowCalculationEngine : ICashFlowCalculationEngine
 
         foreach (var cell in request.Cells)
         {
+            if (!string.Equals(cell.ValueType, "Actual", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, "Actual entry endpoint accepts only Actual values. Projected values must be managed via FinTeamProjectedMaster.");
+            }
+
             // Reject any calculated, subtotal, or summary rows
             if (CashFlowCategoryConstants.CalculatedCategoryIds.Contains(cell.CategoryId))
             {

@@ -76,4 +76,38 @@ namespace DotNetMvcTest.Models
         public int PageSize { get; set; }
         public List<AuditHistoryItem> Items { get; set; } = new();
     }
+
+    public class DateAmountDto
+    {
+        public int CategoryId { get; set; }
+        public string CategoryName { get; set; } = string.Empty;
+        public string SectionName { get; set; } = string.Empty;
+        public string RowType { get; set; } = string.Empty;
+        public DateTime EntryDate { get; set; }
+        public decimal Amount { get; set; }
+        public string ValueType { get; set; } = string.Empty;
+    }
+
+    public class SaveProjectedCellItem
+    {
+        [Range(1, int.MaxValue, ErrorMessage = "Valid CategoryId is required.")]
+        public int CategoryId { get; set; }
+
+        [Required(ErrorMessage = "EntryDate is required.")]
+        public DateTime EntryDate { get; set; }
+
+        [Range(0, 999999999999999.9999, ErrorMessage = "ProjectedAmount must be non-negative and within valid limits.")]
+        public decimal ProjectedAmount { get; set; }
+    }
+
+    public class SaveProjectedBatchRequest
+    {
+        [Required]
+        [Range(1, int.MaxValue, ErrorMessage = "FinancialYearId must be positive.")]
+        public int FinancialYearId { get; set; } = 1;
+
+        [Required(ErrorMessage = "At least one projected cell must be submitted.")]
+        [MinLength(1, ErrorMessage = "Submission must contain at least one projected cell.")]
+        public List<SaveProjectedCellItem> Cells { get; set; } = new();
+    }
 }

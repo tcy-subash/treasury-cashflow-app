@@ -13,7 +13,7 @@ public class CashFlowEngineConfig
 
     /// <summary>
     /// </summary>
-    public decimal BaseOpeningBalance { get; set; } = 33.5510m;
+    public decimal BaseOpeningBalance { get; set; } = 0m;
 
     /// <summary>
     /// Ind AS Net Worth divisor for Borrowings-to-Networth ratio (Row 89).
@@ -34,13 +34,13 @@ public class CashFlowEngineConfig
     public Dictionary<int, decimal> BaseBorrowingBalances { get; set; } = new()
     {
         { 72, 0.0000m },
-        { 73, 0.001284m },               // Row 73 (Short term Re Loans - SBI)
+        { 73, 0.0000m },                 // Row 73 (Short term Re Loans - SBI)
         { 74, 0.0000m },                 // Row 74 (Commercial paper - SBI)
-        { 76, 1609.9682m },              // Row 76 (Short term Re Loans - Others)
+        { 76, 0.0000m },                 // Row 76 (Short term Re Loans - Others)
         { 77, 0.0000m },                 // Row 77 (Commercial paper - Others)
         { 81, 0.0000m },                 // Row 81 (Short term FC - SBI)
         { 82, 0.0000m },                 // Row 82 (Short term FC - Others)
-        { 85, 764.3720m },               // Row 85 (Long Term Rupee Borrowings)
+        { 85, 0.0000m },                 // Row 85 (Long Term Rupee Borrowings)
         { 86, 0.0000m },                 // Row 86 (Long Term FC Borrowings)
         { 94, 0.0000m },                 // Category 94 (TREPS Borrowing)
         { 95, 0.0000m }                  // Category 95 (HDFC TAX CARD Borrowing)

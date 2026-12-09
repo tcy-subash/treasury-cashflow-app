@@ -81,6 +81,109 @@ namespace DotNetMvcTest.Controllers
             return results;
         }
 
+        [HttpGet("financial-years")]
+        public async Task<IActionResult> GetFinancialYears()
+        {
+            await using var connection = CreateConnection();
+            await connection.OpenAsync();
+
+            const string sql = @"
+                SELECT
+                    fy.FinancialYearId,
+                    fy.FinancialYearName,
+                    fy.StartDate,
+                    fy.EndDate,
+                    COALESCE(
+                        (SELECT MAX(p.EntryDate)
+                         FROM dbo.FinTeamProjectedMaster p
+                         WHERE p.FinancialYearId = fy.FinancialYearId
+                           AND p.EntryDate >= fy.StartDate
+                           AND p.EntryDate <= fy.EndDate),
+                        fy.EndDate
+                    ) AS DefaultProjectedDate,
+                    COALESCE(
+                        (SELECT MAX(d.EntryDate)
+                         FROM dbo.CashFlowDailyValues d
+                         WHERE d.FinancialYearId = fy.FinancialYearId
+                           AND d.ValueType = 'Actual'
+                           AND d.EntryDate >= fy.StartDate
+                           AND d.EntryDate <= fy.EndDate),
+                        fy.EndDate
+                    ) AS DefaultActualDate
+                FROM dbo.CashFlowFinancialYears fy
+                ORDER BY fy.FinancialYearId;";
+
+            await using var cmd = new SqlCommand(sql, connection);
+            await using var reader = await cmd.ExecuteReaderAsync();
+
+            var list = new List<object>();
+            while (await reader.ReadAsync())
+            {
+                list.Add(new
+                {
+                    financialYearId = reader.GetInt32(reader.GetOrdinal("FinancialYearId")),
+                    financialYearName = reader.GetString(reader.GetOrdinal("FinancialYearName")),
+                    startDate = reader.GetDateTime(reader.GetOrdinal("StartDate")).ToString("yyyy-MM-dd"),
+                    endDate = reader.GetDateTime(reader.GetOrdinal("EndDate")).ToString("yyyy-MM-dd"),
+                    defaultProjectedDate = reader.GetDateTime(reader.GetOrdinal("DefaultProjectedDate")).ToString("yyyy-MM-dd"),
+                    defaultActualDate = reader.GetDateTime(reader.GetOrdinal("DefaultActualDate")).ToString("yyyy-MM-dd")
+                });
+            }
+
+            return Ok(list);
+        }
+
+        [HttpGet("default-dates")]
+        public async Task<IActionResult> GetDefaultDates([FromQuery] int financialYearId = 1)
+        {
+            if (financialYearId <= 0)
+                return BadRequest("Financial year ID must be greater than zero.");
+
+            await using var connection = CreateConnection();
+            await connection.OpenAsync();
+
+            const string sql = @"
+                SELECT
+                    fy.FinancialYearId,
+                    fy.StartDate,
+                    fy.EndDate,
+                    COALESCE(
+                        (SELECT MAX(p.EntryDate)
+                         FROM dbo.FinTeamProjectedMaster p
+                         WHERE p.FinancialYearId = fy.FinancialYearId
+                           AND p.EntryDate >= fy.StartDate
+                           AND p.EntryDate <= fy.EndDate),
+                        fy.EndDate
+                    ) AS DefaultProjectedDate,
+                    COALESCE(
+                        (SELECT MAX(d.EntryDate)
+                         FROM dbo.CashFlowDailyValues d
+                         WHERE d.FinancialYearId = fy.FinancialYearId
+                           AND d.ValueType = 'Actual'
+                           AND d.EntryDate >= fy.StartDate
+                           AND d.EntryDate <= fy.EndDate),
+                        fy.EndDate
+                    ) AS DefaultActualDate
+                FROM dbo.CashFlowFinancialYears fy
+                WHERE fy.FinancialYearId = @FinancialYearId;";
+
+            await using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.Add("@FinancialYearId", SqlDbType.Int).Value = financialYearId;
+
+            await using var reader = await cmd.ExecuteReaderAsync();
+            if (!await reader.ReadAsync())
+                return NotFound("Financial year not found.");
+
+            return Ok(new
+            {
+                financialYearId = reader.GetInt32(reader.GetOrdinal("FinancialYearId")),
+                startDate = reader.GetDateTime(reader.GetOrdinal("StartDate")).ToString("yyyy-MM-dd"),
+                endDate = reader.GetDateTime(reader.GetOrdinal("EndDate")).ToString("yyyy-MM-dd"),
+                defaultProjectedDate = reader.GetDateTime(reader.GetOrdinal("DefaultProjectedDate")).ToString("yyyy-MM-dd"),
+                defaultActualDate = reader.GetDateTime(reader.GetOrdinal("DefaultActualDate")).ToString("yyyy-MM-dd")
+            });
+        }
+
         [HttpGet("categories")]
         public async Task<IActionResult> GetCategories()
         {
@@ -270,12 +373,23 @@ namespace DotNetMvcTest.Controllers
 
         [HttpGet("projected-amounts")]
         public async Task<IActionResult> GetProjectedAmounts(
-            [FromQuery] int financialYearId)
+            [FromQuery] int financialYearId,
+            [FromQuery] DateTime? entryDate = null)
         {
             if (financialYearId <= 0)
                 return BadRequest("Financial year ID must be greater than zero.");
 
             await using var connection = CreateConnection();
+            await connection.OpenAsync();
+
+            if (entryDate.HasValue)
+            {
+                var bounds = await GetFinancialYearBoundsAsync(connection, financialYearId);
+                if (bounds == null)
+                    return BadRequest("Financial year not found.");
+                if (entryDate.Value.Date < bounds.Value.StartDate || entryDate.Value.Date > bounds.Value.EndDate)
+                    return BadRequest($"EntryDate {entryDate.Value:yyyy-MM-dd} falls outside financial year ({bounds.Value.StartDate:yyyy-MM-dd} to {bounds.Value.EndDate:yyyy-MM-dd}).");
+            }
 
             await using var command = new SqlCommand(
                 "dbo.usp_CashFlow_GetProjectedAmounts", connection)
@@ -283,14 +397,267 @@ namespace DotNetMvcTest.Controllers
                 CommandType = CommandType.StoredProcedure
             };
 
-            command.Parameters.Add(
-                "@FinancialYearId", SqlDbType.Int).Value = financialYearId;
-
-            await connection.OpenAsync();
+            command.Parameters.Add("@FinancialYearId", SqlDbType.Int).Value = financialYearId;
+            command.Parameters.Add("@EntryDate", SqlDbType.Date).Value = entryDate.HasValue ? (object)entryDate.Value.Date : DBNull.Value;
 
             await using var reader = await command.ExecuteReaderAsync();
 
             return Ok(await ReadRowsAsync(reader));
+        }
+
+        [HttpGet("projected-by-date")]
+        public async Task<IActionResult> GetProjectedByDate(
+            [FromQuery] int financialYearId,
+            [FromQuery] DateTime entryDate)
+        {
+            if (financialYearId <= 0)
+                return BadRequest("Financial year ID must be greater than zero.");
+
+            await using var connection = CreateConnection();
+            await connection.OpenAsync();
+
+            var bounds = await GetFinancialYearBoundsAsync(connection, financialYearId);
+            if (bounds == null)
+                return BadRequest("Financial year not found.");
+
+            var targetDate = entryDate.Date;
+            if (targetDate < bounds.Value.StartDate || targetDate > bounds.Value.EndDate)
+                return BadRequest($"EntryDate {targetDate:yyyy-MM-dd} falls outside financial year ({bounds.Value.StartDate:yyyy-MM-dd} to {bounds.Value.EndDate:yyyy-MM-dd}).");
+
+            var config = _calculationEngine.GetDefaultConfig(financialYearId);
+            config.StartDate = bounds.Value.StartDate;
+            config.EndDate = bounds.Value.EndDate;
+
+            const string sql = @"
+                SELECT
+                    c.CategoryId,
+                    c.CategoryName,
+                    c.SectionName,
+                    c.DisplayOrder,
+                    c.RowType,
+                    p.EntryDate,
+                    'Projected' AS ValueType,
+                    p.ProjectedAmount AS Amount,
+                    NULL AS [RowVersion]
+                FROM dbo.CashFlowCategories c
+                LEFT JOIN dbo.FinTeamProjectedMaster p
+                    ON  p.CategoryId      = c.CategoryId
+                    AND p.FinancialYearId = @FinancialYearId
+                    AND p.EntryDate      >= @FromDate
+                    AND p.EntryDate      <= @ToDate
+                WHERE c.IsActive = 1
+                ORDER BY c.SectionName, c.DisplayOrder, c.CategoryId, p.EntryDate;";
+
+            await using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.Add("@FinancialYearId", SqlDbType.Int).Value = financialYearId;
+            cmd.Parameters.Add("@FromDate", SqlDbType.Date).Value = bounds.Value.StartDate;
+            cmd.Parameters.Add("@ToDate", SqlDbType.Date).Value = targetDate;
+
+            await using var reader = await cmd.ExecuteReaderAsync();
+            var rawRows = await ReadRowsAsync(reader);
+
+            var calculatedGrid = _calculationEngine.CalculateStatementGrid(
+                rawRows, targetDate, targetDate, config);
+
+            var result = calculatedGrid
+                .Where(r =>
+                {
+                    var ed = r.GetValueOrDefault("EntryDate") as DateTime?;
+                    var vt = Convert.ToString(r.GetValueOrDefault("ValueType"));
+                    return ed.HasValue && ed.Value.Date == targetDate && string.Equals(vt, "Projected", StringComparison.OrdinalIgnoreCase);
+                })
+                .ToList();
+
+            return Ok(result);
+        }
+
+        [HttpGet("actual-by-date")]
+        public async Task<IActionResult> GetActualByDate(
+            [FromQuery] int financialYearId,
+            [FromQuery] DateTime entryDate)
+        {
+            if (financialYearId <= 0)
+                return BadRequest("Financial year ID must be greater than zero.");
+
+            await using var connection = CreateConnection();
+            await connection.OpenAsync();
+
+            var bounds = await GetFinancialYearBoundsAsync(connection, financialYearId);
+            if (bounds == null)
+                return BadRequest("Financial year not found.");
+
+            var targetDate = entryDate.Date;
+            if (targetDate < bounds.Value.StartDate || targetDate > bounds.Value.EndDate)
+                return BadRequest($"EntryDate {targetDate:yyyy-MM-dd} falls outside financial year ({bounds.Value.StartDate:yyyy-MM-dd} to {bounds.Value.EndDate:yyyy-MM-dd}).");
+
+            var config = _calculationEngine.GetDefaultConfig(financialYearId);
+            config.StartDate = bounds.Value.StartDate;
+            config.EndDate = bounds.Value.EndDate;
+
+            // Query dbo.CashFlowDailyValues directly for ValueType = 'Actual' so legitimate
+            // actual entries are never hidden by missing CashFlowDateClassifications rows.
+            const string sql = @"
+                SELECT
+                    c.CategoryId,
+                    c.CategoryName,
+                    c.SectionName,
+                    c.DisplayOrder,
+                    c.RowType,
+                    d.EntryDate,
+                    'Actual' AS ValueType,
+                    d.Amount,
+                    CAST(d.[RowVersion] AS VARBINARY(8)) AS [RowVersion]
+                FROM dbo.CashFlowCategories c
+                LEFT JOIN dbo.CashFlowDailyValues d
+                    ON  d.CategoryId      = c.CategoryId
+                    AND d.FinancialYearId = @FinancialYearId
+                    AND d.EntryDate      >= @FromDate
+                    AND d.EntryDate      <= @ToDate
+                    AND d.ValueType       = 'Actual'
+                WHERE c.IsActive = 1
+                ORDER BY c.SectionName, c.DisplayOrder, c.CategoryId, d.EntryDate;";
+
+            await using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.Add("@FinancialYearId", SqlDbType.Int).Value = financialYearId;
+            cmd.Parameters.Add("@FromDate", SqlDbType.Date).Value = bounds.Value.StartDate;
+            cmd.Parameters.Add("@ToDate", SqlDbType.Date).Value = targetDate;
+
+            await using var reader = await cmd.ExecuteReaderAsync();
+            var rawRows = await ReadRowsAsync(reader);
+
+            var calculatedGrid = _calculationEngine.CalculateStatementGrid(
+                rawRows, targetDate, targetDate, config);
+
+            var result = calculatedGrid
+                .Where(r =>
+                {
+                    var ed = r.GetValueOrDefault("EntryDate") as DateTime?;
+                    var vt = Convert.ToString(r.GetValueOrDefault("ValueType"));
+                    return ed.HasValue && ed.Value.Date == targetDate && string.Equals(vt, "Actual", StringComparison.OrdinalIgnoreCase);
+                })
+                .ToList();
+
+            return Ok(result);
+        }
+
+        [HttpPost("projected/save")]
+        [Authorize(Roles = "SuperAdministrator,Administrator,TreasuryManager,TreasuryExecutive")]
+        public async Task<IActionResult> SaveProjectedBatch([FromBody] SaveProjectedBatchRequest request)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(new { success = false, error = "Invalid projected submission parameters.", details = ModelState });
+            }
+
+            if (request.Cells == null || request.Cells.Count == 0)
+            {
+                return BadRequest(new { success = false, error = "At least one projected cell must be submitted." });
+            }
+
+            var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var cell in request.Cells)
+            {
+                if (CashFlowCategoryConstants.CalculatedCategoryIds.Contains(cell.CategoryId) ||
+                    !CashFlowCategoryConstants.EditableDetailCategoryIds.Contains(cell.CategoryId))
+                {
+                    return BadRequest(new { success = false, error = $"Category ID {cell.CategoryId} is not an editable detail category." });
+                }
+
+                var key = $"{cell.CategoryId}_{cell.EntryDate:yyyy-MM-dd}";
+                if (!seenKeys.Add(key))
+                {
+                    return BadRequest(new { success = false, error = $"Duplicate projected cell in batch: Category {cell.CategoryId} for {cell.EntryDate:yyyy-MM-dd}." });
+                }
+            }
+
+            await using var connection = CreateConnection();
+            await connection.OpenAsync();
+
+            var bounds = await GetFinancialYearBoundsAsync(connection, request.FinancialYearId);
+            if (bounds == null)
+            {
+                return BadRequest(new { success = false, error = "Financial year not found." });
+            }
+
+            foreach (var cell in request.Cells)
+            {
+                if (cell.EntryDate.Date < bounds.Value.StartDate || cell.EntryDate.Date > bounds.Value.EndDate)
+                {
+                    return BadRequest(new
+                    {
+                        success = false,
+                        error = $"Entry date {cell.EntryDate:yyyy-MM-dd} falls outside financial year ({bounds.Value.StartDate:yyyy-MM-dd} to {bounds.Value.EndDate:yyyy-MM-dd})."
+                    });
+                }
+            }
+
+            await using var tx = (SqlTransaction)await connection.BeginTransactionAsync();
+            try
+            {
+                int rowsModified = 0;
+
+                const string upsertSql = @"
+                    MERGE dbo.FinTeamProjectedMaster WITH (HOLDLOCK) AS target
+                    USING (SELECT @FinancialYearId AS FinancialYearId, @CategoryId AS CategoryId, @EntryDate AS EntryDate) AS src
+                    ON (target.FinancialYearId = src.FinancialYearId AND target.CategoryId = src.CategoryId AND target.EntryDate = src.EntryDate)
+                    WHEN MATCHED THEN
+                        UPDATE SET ProjectedAmount = @ProjectedAmount, UpdatedAt = GETUTCDATE()
+                    WHEN NOT MATCHED THEN
+                        INSERT (FinancialYearId, CategoryId, EntryDate, ProjectedAmount, CreatedAt, UpdatedAt)
+                        VALUES (@FinancialYearId, @CategoryId, @EntryDate, @ProjectedAmount, GETUTCDATE(), NULL);";
+
+                foreach (var cell in request.Cells)
+                {
+                    await using var cmd = new SqlCommand(upsertSql, connection, tx);
+                    cmd.Parameters.Add("@FinancialYearId", SqlDbType.Int).Value = request.FinancialYearId;
+                    cmd.Parameters.Add("@CategoryId", SqlDbType.Int).Value = cell.CategoryId;
+                    cmd.Parameters.Add("@EntryDate", SqlDbType.Date).Value = cell.EntryDate.Date;
+                    cmd.Parameters.Add("@ProjectedAmount", SqlDbType.Decimal).Value = cell.ProjectedAmount;
+                    cmd.Parameters["@ProjectedAmount"].Precision = 19;
+                    cmd.Parameters["@ProjectedAmount"].Scale = 4;
+
+                    rowsModified += await cmd.ExecuteNonQueryAsync();
+                }
+
+                await tx.CommitAsync();
+
+                return Ok(new
+                {
+                    success = true,
+                    rowsModified,
+                    message = $"Successfully saved {rowsModified} projected cell(s) to FinTeamProjectedMaster."
+                });
+            }
+            catch (SqlException ex)
+            {
+                await tx.RollbackAsync();
+                return StatusCode(500, new { success = false, error = $"Database error saving projected data: {ex.Message}" });
+            }
+            catch (Exception ex)
+            {
+                await tx.RollbackAsync();
+                return StatusCode(500, new { success = false, error = $"Unexpected error saving projected data: {ex.Message}" });
+            }
+        }
+
+        private static async Task<(DateTime StartDate, DateTime EndDate)?> GetFinancialYearBoundsAsync(
+            SqlConnection connection, int financialYearId)
+        {
+            const string sql = @"
+                SELECT StartDate, EndDate
+                FROM dbo.CashFlowFinancialYears
+                WHERE FinancialYearId = @FinancialYearId;";
+
+            await using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.Add("@FinancialYearId", SqlDbType.Int).Value = financialYearId;
+
+            await using var reader = await cmd.ExecuteReaderAsync();
+            if (!await reader.ReadAsync()) return null;
+
+            return (
+                reader.GetDateTime(reader.GetOrdinal("StartDate")).Date,
+                reader.GetDateTime(reader.GetOrdinal("EndDate")).Date
+            );
         }
 
         // =================================================================

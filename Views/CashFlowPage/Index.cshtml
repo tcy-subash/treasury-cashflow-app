@@ -600,8 +600,78 @@
 .statement-table .act-annual-col,
 .statement-table .proj-annual-cell,
 .statement-table .act-annual-cell {
-    width: 95px;
-    min-width: 95px;
+    width: 124px;
+    min-width: 124px;
+}
+
+/* Distinct Corporate Treasury Colour Themes: Projected (Blue) vs Actual (Green) */
+.statement-table thead th.proj-annual-col {
+    background: #eff6ff;
+    color: #1e40af;
+    border-bottom: 2px solid #3b82f6;
+}
+
+.statement-table tbody td.proj-annual-cell {
+    background: rgba(239, 246, 255, 0.55);
+    color: #1e3a8a;
+    font-weight: 600;
+}
+
+.statement-table tbody tr.total-row td.proj-annual-cell,
+.statement-table tbody tr.balance-row td.proj-annual-cell {
+    background: #dbeafe;
+    color: #1e3a8a;
+    font-weight: 700;
+}
+
+.statement-table thead th.act-annual-col {
+    background: #ecfdf5;
+    color: #065f46;
+    border-bottom: 2px solid #10b981;
+}
+
+.statement-table tbody td.act-annual-cell {
+    background: rgba(236, 253, 245, 0.55);
+    color: #064e3b;
+    font-weight: 600;
+}
+
+.statement-table tbody tr.total-row td.act-annual-cell,
+.statement-table tbody tr.balance-row td.act-annual-cell {
+    background: #d1fae5;
+    color: #064e3b;
+    font-weight: 700;
+}
+
+.col-header-date-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+}
+
+.col-date-picker {
+    width: 112px;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 4px;
+    border-radius: 5px;
+    border: 1px solid rgba(148, 163, 184, 0.55);
+    background: #ffffff;
+    color: #0f172a;
+    cursor: pointer;
+}
+
+.proj-date-picker {
+    border-color: #60a5fa;
+    background: #ffffff;
+    color: #1e3a8a;
+}
+
+.act-date-picker {
+    border-color: #34d399;
+    background: #ffffff;
+    color: #065f46;
 }
 
 .statement-table .amount-cell {
@@ -2361,8 +2431,9 @@
     // CONFIGURATION AND DOM REFS
     // =========================================================
     const financialYearId = 1;
-    const fyStartDate     = "2026-04-01";
-    const fyEndDate       = "2027-03-31";
+    let fyStartDate       = "";
+    let fyEndDate         = "";
+    let fyBoundsLoaded    = false;
 
     const pageContainer       = document.querySelector(".cashflow-page");
     const canEdit             = pageContainer.dataset.canEdit === "true";
@@ -2438,14 +2509,14 @@
         inflow: [
             { name: "OPENING BALANCE", categoryId: 20, rowType: "Opening", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
             { name: "CASH INFLOW", categoryId: null, rowType: "Header", serialNumber: null, projAnnual: null, actAnnual: null },
-            { name: "SALES - MANALI", categoryId: 26, rowType: "Detail", serialNumber: null, projAnnual: 8.00, actAnnual: 9.56 },
+            { name: "SALES - MANALI", categoryId: 26, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "OTHER RECEIPTS", categoryId: 27, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "SALES - Terminal & Other OMCs", categoryId: 28, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "EXCISE DUTY", categoryId: 29, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "SALES TAX / GST", categoryId: 30, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "SHORT TERM LOAN -SBI", categoryId: 31, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "SHORT TERM LOAN -CC as WCL", categoryId: 32, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
-            { name: "SHORT TERM LOAN - Others", categoryId: 33, rowType: "Detail", serialNumber: null, projAnnual: 132.48, actAnnual: 132.48 },
+            { name: "SHORT TERM LOAN - Others", categoryId: 33, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "SHORT TERM FC - SBI", categoryId: 34, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "SHORT TERM FC - Others", categoryId: 35, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "TREPS", categoryId: 90, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
@@ -2456,14 +2527,14 @@
             { name: "LONG TERM- FC", categoryId: 39, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "INVESTMENT MATURITY - Income", categoryId: 40, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "INVESTMENT MATURITY - Principal", categoryId: 41, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
-            { name: "Total Cash Inflow", categoryId: 42, rowType: "Total", serialNumber: null, projAnnual: 140.48, actAnnual: 142.04, isCalculated: true }
+            { name: "Total Cash Inflow", categoryId: 42, rowType: "Total", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true }
         ],
         outflow: [
             { name: "CASH OUTFLOW", categoryId: null, rowType: "Header", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "CRUDE - IOC", categoryId: 46, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "CRUDE - ONGC / OTHERS", categoryId: 47, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
-            { name: "CRUDE - CBR", categoryId: 48, rowType: "Detail", serialNumber: null, projAnnual: 22.88, actAnnual: 22.88 },
-            { name: "CUST. DUTY / WHARFAGE / FREIGHT", categoryId: 49, rowType: "Detail", serialNumber: null, projAnnual: 1.00, actAnnual: 0.54 },
+            { name: "CRUDE - CBR", categoryId: 48, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "CUST. DUTY / WHARFAGE / FREIGHT", categoryId: 49, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "EXCISE DUTY", categoryId: 50, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "SALES TAX / GST (Incl TDS)", categoryId: 51, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "PROJECT - PLAN & NON PLAN", categoryId: 52, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
@@ -2471,7 +2542,7 @@
             { name: "LONG TERM FC LOANS", categoryId: 54, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "INTEREST - OIDB / OTHER LT LOANS", categoryId: 55, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "SHORT TERM LOAN - SBI REPAY", categoryId: 56, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
-            { name: "SHORT TERM LOAN-Others REPAY", categoryId: 57, rowType: "Detail", serialNumber: null, projAnnual: 112.48, actAnnual: 114.38 },
+            { name: "SHORT TERM LOAN-Others REPAY", categoryId: 57, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "TREPS", categoryId: 92, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "HDFC TAX CARD", categoryId: 93, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "SHORT TERM LOAN - PREPAYMENT", categoryId: 58, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
@@ -2480,50 +2551,133 @@
             { name: "FOREIGN CURRENCY LOAN REPAY- SBI", categoryId: 61, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "FOREIGN CURRENCY LOAN REPAY - Others", categoryId: 62, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "INCOME TAX", categoryId: 63, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
-            { name: "Payroll & Off cycle", categoryId: 64, rowType: "Detail", serialNumber: null, projAnnual: 0.30, actAnnual: 0.09 },
-            { name: "PUR.CONT.MISC", categoryId: 65, rowType: "Detail", serialNumber: null, projAnnual: 4.00, actAnnual: 3.91 },
+            { name: "Payroll & Off cycle", categoryId: 64, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
+            { name: "PUR.CONT.MISC", categoryId: 65, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "INVESTMENTS", categoryId: 66, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
-            { name: "INTEREST", categoryId: 67, rowType: "Detail", serialNumber: null, projAnnual: 0.02, actAnnual: 0.02 },
+            { name: "INTEREST", categoryId: 67, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "DIVIDEND - EQUITY", categoryId: 68, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
             { name: "DIVIDEND - PREFERENCE", categoryId: 69, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null },
-            { name: "Total Cash Outflow", categoryId: 70, rowType: "Total", serialNumber: null, projAnnual: 140.68, actAnnual: 141.82, isCalculated: true }
+            { name: "Total Cash Outflow", categoryId: 70, rowType: "Total", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true }
         ],
         borrowing: [
-            { name: "CLOSING BALANCE", categoryId: 71, rowType: "Closing", serialNumber: null, projAnnual: 0.16, actAnnual: 0.58, isCalculated: true },
-            { name: "CASH CREDIT - SBI", categoryId: 72, rowType: "Detail", serialNumber: null, projAnnual: 0.00, actAnnual: 0.00, isCalculated: true },
-            { name: "Short term Re Loans - SBI", categoryId: 73, rowType: "Detail", serialNumber: null, projAnnual: 0.0013, actAnnual: 0.0013, isCalculated: true },
-            { name: "Commercial paper - SBI", categoryId: 74, rowType: "Detail", serialNumber: null, projAnnual: 0.00, actAnnual: 0.00, isCalculated: true },
-            { name: "Total SBI Utilization", categoryId: 75, rowType: "Subtotal", serialNumber: null, projAnnual: 0.0013, actAnnual: 0.0013, isCalculated: true },
-            { name: "Short term Re Loans - Others", categoryId: 76, rowType: "Detail", serialNumber: null, projAnnual: 1629.07, actAnnual: 1627.17, isCalculated: true },
-            { name: "Commercial paper - Others", categoryId: 77, rowType: "Detail", serialNumber: null, projAnnual: 643.06, actAnnual: 643.06, isCalculated: true },
+            { name: "CLOSING BALANCE", categoryId: 71, rowType: "Closing", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "CASH CREDIT - SBI", categoryId: 72, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Short term Re Loans - SBI", categoryId: 73, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Commercial paper - SBI", categoryId: 74, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Total SBI Utilization", categoryId: 75, rowType: "Subtotal", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Short term Re Loans - Others", categoryId: 76, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Commercial paper - Others", categoryId: 77, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
             { name: "TREPS", categoryId: 94, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
             { name: "HDFC TAX CARD", categoryId: 95, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
-            { name: "Total Rupee Others", categoryId: 78, rowType: "Subtotal", serialNumber: null, projAnnual: 2272.13, actAnnual: 2270.23, isCalculated: true },
-            { name: "Total Commercial paper Limit utilized", categoryId: 79, rowType: "Subtotal", serialNumber: null, projAnnual: 643.06, actAnnual: 643.06, isCalculated: true },
-            { name: "Total Short Term Rupee Borrowoings", categoryId: 80, rowType: "Subtotal", serialNumber: null, projAnnual: 2272.13, actAnnual: 2270.23, isCalculated: true },
-            { name: "Short term FC - SBI", categoryId: 81, rowType: "Detail", serialNumber: null, projAnnual: 0.00, actAnnual: 0.00, isCalculated: true },
-            { name: "Short term FC - Others", categoryId: 82, rowType: "Detail", serialNumber: null, projAnnual: 0.00, actAnnual: 0.00, isCalculated: true },
-            { name: "Total Short Term FC Borrowoings", categoryId: 83, rowType: "Subtotal", serialNumber: null, projAnnual: 0.00, actAnnual: 0.00, isCalculated: true },
-            { name: "Total Short Term Borrowoings", categoryId: 84, rowType: "Subtotal", serialNumber: null, projAnnual: 2272.13, actAnnual: 2270.23, isCalculated: true },
-            { name: "Long Term Rupee Borrowings", categoryId: 85, rowType: "Detail", serialNumber: null, projAnnual: 764.37, actAnnual: 764.37, isCalculated: true },
-            { name: "Long Term FC Borrowings", categoryId: 86, rowType: "Detail", serialNumber: null, projAnnual: 0.00, actAnnual: 0.00, isCalculated: true },
-            { name: "Total Long Term Borrowings", categoryId: 87, rowType: "Subtotal", serialNumber: null, projAnnual: 764.37, actAnnual: 764.37, isCalculated: true },
-            { name: "Total Borrowings", categoryId: 88, rowType: "Total", serialNumber: null, projAnnual: 3036.50, actAnnual: 3034.60, isCalculated: true },
-            { name: "Borrowings to Networth", categoryId: 89, rowType: "Ratio", serialNumber: null, projAnnual: 0.26, actAnnual: 0.26, isCalculated: true },
-            { name: "Short Term Borrowing - WCDL exl TREPS", categoryId: 98, rowType: "Subtotal", serialNumber: null, projAnnual: 1516.59, actAnnual: 1514.69, isCalculated: true, pendingConfirmation: true },
+            { name: "Total Rupee Others", categoryId: 78, rowType: "Subtotal", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Total Commercial paper Limit utilized", categoryId: 79, rowType: "Subtotal", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Total Short Term Rupee Borrowoings", categoryId: 80, rowType: "Subtotal", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Short term FC - SBI", categoryId: 81, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Short term FC - Others", categoryId: 82, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Total Short Term FC Borrowoings", categoryId: 83, rowType: "Subtotal", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Total Short Term Borrowoings", categoryId: 84, rowType: "Subtotal", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Long Term Rupee Borrowings", categoryId: 85, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Long Term FC Borrowings", categoryId: 86, rowType: "Detail", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Total Long Term Borrowings", categoryId: 87, rowType: "Subtotal", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Total Borrowings", categoryId: 88, rowType: "Total", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Borrowings to Networth", categoryId: 89, rowType: "Ratio", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true },
+            { name: "Short Term Borrowing - WCDL exl TREPS", categoryId: 98, rowType: "Subtotal", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true, pendingConfirmation: true },
             { name: "SBI UTILISATION FOR THE QUARTER AS ON DATE", categoryId: 99, rowType: "Ratio", serialNumber: null, projAnnual: null, actAnnual: null, isCalculated: true }
         ]
     };
 
-    // =========================================================
-    // STATE: PENDING EDITS & LIVE DATA
-    // Key: `${categoryId}_${date}_${valueType}`
-    // =========================================================
+    async function refreshProjectedColumnByDate(dateStr) {
+        if (!dateStr || dateStr < fyStartDate || dateStr > fyEndDate) {
+            setStatus(`Selected Projected date (${dateStr}) must be within FY ${fyStartDate} to ${fyEndDate}.`, "error");
+            document.querySelectorAll(".proj-date-picker").forEach(el => { el.value = selectedProjectedDate; });
+            return;
+        }
+        selectedProjectedDate = dateStr;
+        hasManualProjectedDate = true;
+        document.querySelectorAll(".proj-date-picker").forEach(el => { el.value = selectedProjectedDate; });
+
+        const fyId = Number(financialYearId);
+        try {
+            const rows = await getJson(`/api/cashflow/projected-by-date?financialYearId=${fyId}&entryDate=${encodeURIComponent(selectedProjectedDate)}`);
+            projectedByDateMap.clear();
+            if (Array.isArray(rows)) {
+                for (const item of rows) {
+                    const cid = field(item, "categoryId");
+                    const amt = field(item, "amount");
+                    if (cid && amt !== null && amt !== undefined) {
+                        projectedByDateMap.set(Number(cid), Number(amt));
+                    }
+                }
+            }
+            document.querySelectorAll('td[data-col-type="projected-annual"]').forEach(td => {
+                const rt = td.dataset.rowType;
+                const cid = td.dataset.categoryId ? Number(td.dataset.categoryId) : null;
+                if (rt === "Header" || !cid) {
+                    td.textContent = "";
+                } else {
+                    const val = projectedByDateMap.has(cid) ? projectedByDateMap.get(cid) : 0;
+                    td.textContent = amount(val, rt === "Ratio");
+                }
+            });
+            setStatus(`Projected column updated for ${selectedProjectedDate}.`, "info");
+        } catch (err) {
+            setStatus(`Failed to load projected amounts for ${selectedProjectedDate}: ${err.message}`, "error");
+        }
+    }
+
+    async function refreshActualColumnByDate(dateStr) {
+        if (!dateStr || dateStr < fyStartDate || dateStr > fyEndDate) {
+            setStatus(`Selected Actual date (${dateStr}) must be within FY ${fyStartDate} to ${fyEndDate}.`, "error");
+            document.querySelectorAll(".act-date-picker").forEach(el => { el.value = selectedActualDate; });
+            return;
+        }
+        selectedActualDate = dateStr;
+        hasManualActualDate = true;
+        document.querySelectorAll(".act-date-picker").forEach(el => { el.value = selectedActualDate; });
+
+        const fyId = Number(financialYearId);
+        try {
+            const rows = await getJson(`/api/cashflow/actual-by-date?financialYearId=${fyId}&entryDate=${encodeURIComponent(selectedActualDate)}`);
+            actualByDateMap.clear();
+            if (Array.isArray(rows)) {
+                for (const item of rows) {
+                    const cid = field(item, "categoryId");
+                    const amt = field(item, "amount");
+                    if (cid && amt !== null && amt !== undefined) {
+                        actualByDateMap.set(Number(cid), Number(amt));
+                    }
+                }
+            }
+            document.querySelectorAll('td[data-col-type="actual-annual"]').forEach(td => {
+                const rt = td.dataset.rowType;
+                const cid = td.dataset.categoryId ? Number(td.dataset.categoryId) : null;
+                if (rt === "Header" || !cid) {
+                    td.textContent = "";
+                } else {
+                    const val = actualByDateMap.has(cid) ? actualByDateMap.get(cid) : 0;
+                    td.textContent = amount(val, rt === "Ratio");
+                }
+            });
+            setStatus(`Actual column updated for ${selectedActualDate}.`, "info");
+        } catch (err) {
+            setStatus(`Failed to load actual amounts for ${selectedActualDate}: ${err.message}`, "error");
+        }
+    }
+
+
     const pendingChanges = new Map();
 
     // Data maps
     let actualDataMap             = new Map(); // `${catId}_${date}` -> { amount, rowVersion }
     let projectedAnnualMap        = new Map(); // `${catId}` -> amount
+    let projectedByDateMap        = new Map(); // `${catId}` -> amount for selectedProjectedDate
+    let actualByDateMap           = new Map(); // `${catId}` -> amount for selectedActualDate
+    let selectedProjectedDate     = "";
+    let selectedActualDate        = "";
+    let defaultProjectedDate      = "";
+    let defaultActualDate         = "";
+    let hasManualProjectedDate    = false;
+    let hasManualActualDate       = false;
     let categorySerialNumberMap   = new Map(); // `${catId}` -> serialNumber
     let currentDates              = [];
 
@@ -2638,20 +2792,54 @@
         thCat.scope = "col";
         headerRow.appendChild(thCat);
 
-        // Column 3: PROJECTED (Annual predicted value)
+        // Column 3: PROJECTED (with Date Selector)
         const thProj = document.createElement("th");
-        thProj.textContent = "PROJECTED";
         thProj.className = "amount-cell proj-annual-col";
         thProj.scope = "col";
-        thProj.title = "Annual predicted amount (hardcoded/projected database reference)";
+        thProj.title = "Projected amount for selected date (from FinTeamProjectedMaster)";
+        const projWrap = document.createElement("div");
+        projWrap.className = "col-header-date-wrap";
+        const projTitle = document.createElement("span");
+        projTitle.textContent = "PROJECTED";
+        const projPicker = document.createElement("input");
+        projPicker.type = "date";
+        projPicker.className = "col-date-picker proj-date-picker";
+        projPicker.min = fyStartDate;
+        projPicker.max = fyEndDate;
+        projPicker.value = selectedProjectedDate;
+        projPicker.setAttribute("aria-label", "Select Projected Date");
+        projPicker.addEventListener("change", (e) => {
+            const newDate = e.target.value;
+            if (newDate) refreshProjectedColumnByDate(newDate);
+        });
+        projWrap.appendChild(projTitle);
+        projWrap.appendChild(projPicker);
+        thProj.appendChild(projWrap);
         headerRow.appendChild(thProj);
 
-        // Column 4: ACTUAL (Actual value separate from annual projected)
+        // Column 4: ACTUAL (with Date Selector)
         const thAct = document.createElement("th");
-        thAct.textContent = "ACTUAL";
         thAct.className = "amount-cell act-annual-col";
         thAct.scope = "col";
-        thAct.title = "Actual value (separate from annual projected)";
+        thAct.title = "Actual amount for selected date (from CashFlowDailyValues)";
+        const actWrap = document.createElement("div");
+        actWrap.className = "col-header-date-wrap";
+        const actTitle = document.createElement("span");
+        actTitle.textContent = "ACTUAL";
+        const actPicker = document.createElement("input");
+        actPicker.type = "date";
+        actPicker.className = "col-date-picker act-date-picker";
+        actPicker.min = fyStartDate;
+        actPicker.max = fyEndDate;
+        actPicker.value = selectedActualDate;
+        actPicker.setAttribute("aria-label", "Select Actual Date");
+        actPicker.addEventListener("change", (e) => {
+            const newDate = e.target.value;
+            if (newDate) refreshActualColumnByDate(newDate);
+        });
+        actWrap.appendChild(actTitle);
+        actWrap.appendChild(actPicker);
+        thAct.appendChild(actWrap);
         headerRow.appendChild(thAct);
 
         // Date Columns (Single column per date, displaying daily Actual amount)
@@ -2704,20 +2892,36 @@
             tdName.textContent = rowDef.name;
             tr.appendChild(tdName);
 
-            // Column 3: PROJECTED (Annual predicted value from database projected amounts or preset)
+            // Column 3: PROJECTED (Selected-date projected value from FinTeamProjectedMaster)
             const tdProjAnnual = document.createElement("td");
             tdProjAnnual.className = "amount-cell proj-annual-cell";
-            const apiProjAnnual = rowDef.categoryId ? projectedAnnualMap.get(rowDef.categoryId) : null;
-            const effProjAnnual = (apiProjAnnual !== undefined && apiProjAnnual !== null) ? apiProjAnnual : rowDef.projAnnual;
-            tdProjAnnual.textContent = amount(effProjAnnual, rowDef.rowType === "Ratio");
             tdProjAnnual.dataset.colType = "projected-annual";
+            tdProjAnnual.dataset.rowType = rowDef.rowType;
+            if (rowDef.categoryId) tdProjAnnual.dataset.categoryId = rowDef.categoryId;
+            if (rowDef.rowType === "Header" || !rowDef.categoryId) {
+                tdProjAnnual.textContent = "";
+            } else {
+                const projVal = projectedByDateMap.has(Number(rowDef.categoryId))
+                    ? projectedByDateMap.get(Number(rowDef.categoryId))
+                    : 0;
+                tdProjAnnual.textContent = amount(projVal, rowDef.rowType === "Ratio");
+            }
             tr.appendChild(tdProjAnnual);
 
-            // Column 4: ACTUAL (Actual value separate from annual projected)
+            // Column 4: ACTUAL (Selected-date actual value from CashFlowDailyValues)
             const tdActAnnual = document.createElement("td");
             tdActAnnual.className = "amount-cell act-annual-cell";
-            tdActAnnual.textContent = amount(rowDef.actAnnual, rowDef.rowType === "Ratio");
             tdActAnnual.dataset.colType = "actual-annual";
+            tdActAnnual.dataset.rowType = rowDef.rowType;
+            if (rowDef.categoryId) tdActAnnual.dataset.categoryId = rowDef.categoryId;
+            if (rowDef.rowType === "Header" || !rowDef.categoryId) {
+                tdActAnnual.textContent = "";
+            } else {
+                const actVal = actualByDateMap.has(Number(rowDef.categoryId))
+                    ? actualByDateMap.get(Number(rowDef.categoryId))
+                    : 0;
+                tdActAnnual.textContent = amount(actVal, rowDef.rowType === "Ratio");
+            }
             tr.appendChild(tdActAnnual);
 
             // Date cells (One column per date: Daily Actual amount)
@@ -2770,13 +2974,13 @@
     // CLIENT-SIDE REACTIVE RECALCULATION ENGINE
     // =========================================================
     const FY_CONFIG = {
-        baseOpeningBalance: 33.5510,
+        baseOpeningBalance: 0.0,
         indAsNetWorth: 11811.66,
         sbiSanctionLimit: 3000.00,
         baseBorrowingBalances: {
-            73: 0.001284,
-            76: 1609.9682,
-            85: 764.3720,
+            73: 0.0,
+            76: 0.0,
+            85: 0.0,
             72: 0.0,
             74: 0.0,
             77: 0.0,
@@ -3586,28 +3790,47 @@ function showSaveSuccess(rowsModified) {
     // =========================================================
     // LOAD STATEMENT
     // =========================================================
+    async function ensureFinancialYearBounds() {
+        if (fyBoundsLoaded && fyStartDate && fyEndDate) return;
+        const fyList = await getJson(`/api/cashflow/financial-years`);
+        const activeFy = Array.isArray(fyList)
+            ? fyList.find(f => Number(field(f, "financialYearId")) === Number(financialYearId)) || fyList[0]
+            : null;
+        if (!activeFy) {
+            throw new Error("Financial year configuration could not be loaded from CashFlowFinancialYears.");
+        }
+        fyStartDate = String(field(activeFy, "startDate")).slice(0, 10);
+        fyEndDate   = String(field(activeFy, "endDate")).slice(0, 10);
+        defaultProjectedDate = String(field(activeFy, "defaultProjectedDate") || fyEndDate).slice(0, 10);
+        defaultActualDate    = String(field(activeFy, "defaultActualDate") || fyEndDate).slice(0, 10);
+        if (fromInput) { fromInput.min = fyStartDate; fromInput.max = fyEndDate; }
+        if (toInput)   { toInput.min   = fyStartDate; toInput.max   = fyEndDate; }
+        fyBoundsLoaded = true;
+    }
+
     function validateDateRange(from, to) {
         if (!from || !to || from > to)
             return "Choose a valid date range. From date must not be after To date.";
-        if (from < fyStartDate || to > fyEndDate)
-            return "Choose dates within financial year 2026-27 (01 Apr 2026 to 31 Mar 2027).";
+        if (fyStartDate && fyEndDate && (from < fyStartDate || to > fyEndDate))
+            return `Choose dates within active financial year (${fyStartDate} to ${fyEndDate}).`;
         return null;
     }
 
     async function loadStatement() {
-        const from = fromInput.value;
-        const to   = toInput.value;
-        const valErr = validateDateRange(from, to);
-
-        if (valErr) {
-            setStatus(valErr, "error");
-            return;
-        }
-
         loadButton.disabled = true;
         setStatus("Fetching statement from SQL Server…", "info");
 
         try {
+            await ensureFinancialYearBounds();
+
+            const from = fromInput.value;
+            const to   = toInput.value;
+            const valErr = validateDateRange(from, to);
+
+            if (valErr) {
+                setStatus(valErr, "error");
+                return;
+            }
             // Dynamic previous-day reference calculation
             const prevDate = getPreviousDate(from);
             const queryFrom = (prevDate < fyStartDate) ? fyStartDate : prevDate;
@@ -3623,11 +3846,20 @@ function showSaveSuccess(rowsModified) {
                 asOfDate:        to
             });
 
-            // Fetch statement grid, summary, projected amounts, and categories concurrently
-            const [gridRows, summaryData, projAmounts, categoryList] = await Promise.all([
+            // Fetch statement grid, summary, projected-by-date, actual-by-date, and categories concurrently
+            const fyId = Number(financialYearId);
+            if (!hasManualProjectedDate || !selectedProjectedDate || selectedProjectedDate < fyStartDate || selectedProjectedDate > fyEndDate) {
+                selectedProjectedDate = defaultProjectedDate || fyEndDate;
+            }
+            if (!hasManualActualDate || !selectedActualDate || selectedActualDate < fyStartDate || selectedActualDate > fyEndDate) {
+                selectedActualDate = defaultActualDate || fyEndDate;
+            }
+
+            const [gridRows, summaryData, projByDateRows, actByDateRows, categoryList] = await Promise.all([
                 getJson(`/api/cashflow/statement-grid?${gridParams}`),
                 getJson(`/api/cashflow/summary?${summaryParams}`).catch(() => null),
-                getJson(`/api/cashflow/projected-amounts?financialYearId=${financialYearId}`).catch(() => []),
+                getJson(`/api/cashflow/projected-by-date?financialYearId=${fyId}&entryDate=${encodeURIComponent(selectedProjectedDate)}`).catch(() => []),
+                getJson(`/api/cashflow/actual-by-date?financialYearId=${fyId}&entryDate=${encodeURIComponent(selectedActualDate)}`).catch(() => []),
                 getJson(`/api/cashflow/categories`).catch(() => [])
             ]);
 
@@ -3666,14 +3898,25 @@ function showSaveSuccess(rowsModified) {
                 }
             }
 
-            // Build annual projected map from database projected amounts
-            projectedAnnualMap.clear();
-            if (Array.isArray(projAmounts)) {
-                for (const item of projAmounts) {
+            // Build selected-date Projected and Actual maps
+            projectedByDateMap.clear();
+            if (Array.isArray(projByDateRows)) {
+                for (const item of projByDateRows) {
                     const cid = field(item, "categoryId");
                     const amt = field(item, "amount");
                     if (cid && amt !== null && amt !== undefined) {
-                        projectedAnnualMap.set(Number(cid), Number(amt));
+                        projectedByDateMap.set(Number(cid), Number(amt));
+                    }
+                }
+            }
+
+            actualByDateMap.clear();
+            if (Array.isArray(actByDateRows)) {
+                for (const item of actByDateRows) {
+                    const cid = field(item, "categoryId");
+                    const amt = field(item, "amount");
+                    if (cid && amt !== null && amt !== undefined) {
+                        actualByDateMap.set(Number(cid), Number(amt));
                     }
                 }
             }
